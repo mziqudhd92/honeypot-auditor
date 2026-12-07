@@ -8,6 +8,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Fixed
 
+- Bump transitive `dnspython` (≥2.9.2), `filelock` (≥4.3.0),
+  `opentelemetry-api` (≥1.45.2), and `wcmatch` (≥11.2) so `pip-audit` /
+  the security workflow stay green.
 - SOCKS probe follow-ups from Codex review: gate `--safe-mode` before SOCKS4
   CONNECT recovery; reassemble TCP frames; require full CONNECT replies; stop
   scoring fixed STATUS/CD as `state_nonpersist`; treat dual SOCKS4 USERID grants
