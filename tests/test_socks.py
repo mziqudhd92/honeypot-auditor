@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import honeypot_auditor.probes.socks as socks
 from honeypot_auditor.config import PORT_PRESET_IANA, PROTOCOL_STRATEGIES
@@ -38,6 +38,10 @@ def _socks4_rep(cd: int = socks.SOCKS4_REJECTED) -> bytes:
     return bytes([0x00, cd, 0, 9, 192, 0, 2, 1])
 
 
+def _ok(replies: list[bytes]) -> tuple[list[bytes], str, bool]:
+    return (replies, "", True)
+
+
 def test_socks_wire_builders():
     g = socks.build_socks5_greeting((socks.METHOD_NO_AUTH, socks.METHOD_USER_PASS))
     assert g[0] == 5 and g[1] == 2
@@ -45,8 +49,12 @@ def test_socks_wire_builders():
     assert auth[0] == 1 and auth[1] == 1
     c = socks.build_socks5_connect()
     assert c[0] == 5 and c[1] == 1 and c[3] == 1
+    assert c[4:8] == bytes((192, 0, 2, 1))
+    assert int.from_bytes(c[8:10], "big") == 9
     s4 = socks.build_socks4_connect(userid="alice")
     assert s4[0] == 4 and s4.endswith(b"alice\x00")
+    assert s4[2:4] == (9).to_bytes(2, "big")
+    assert s4[4:8] == bytes((192, 0, 2, 1))
 
 
 def test_socks_registry_and_ports():
@@ -58,9 +66,21 @@ def test_socks_registry_and_ports():
     assert "USER/PASS" in row["arbitrary_auth"] or "userid" in row["arbitrary_auth"]
 
 
+def test_socks5_connect_granted_requires_full_reply():
+    assert not socks._socks5_connect_granted(_method_reply(socks.METHOD_NO_AUTH))
+    assert not socks._socks5_connect_granted(bytes([5, 0]))  # short
+    assert socks._socks5_connect_granted(_connect_rep(socks.REP_SUCCEEDED))
+    assert not socks._socks5_connect_granted(_connect_rep(0x02))
+
+
+def test_socks5_method_reply_is_exactly_two_bytes():
+    assert socks._is_socks5_method_reply(_method_reply(0))
+    assert not socks._is_socks5_method_reply(_connect_rep(0))  # longer CONNECT shape
+
+
 @patch.object(socks, "_socks_session")
 def test_socks_closed_port(mock_sess):
-    mock_sess.return_value = ([], "Connection refused")
+    mock_sess.return_value = ([], "Connection refused", False)
     inds = socks.probe_socks("127.0.0.1", 1080)
     assert {i.id for i in inds} == _SOCKS_IDS
     assert all(i.skipped for i in inds)
@@ -68,16 +88,69 @@ def test_socks_closed_port(mock_sess):
 
 @patch.object(socks, "_socks_session")
 def test_socks_silent_accept(mock_sess):
-    mock_sess.return_value = ([b""], "")
+    # Greeting silent, then SOCKS4 recovery also silent (both connected).
+    mock_sess.side_effect = [
+        _ok([b""]),
+        _ok([b""]),
+    ]
     inds = socks.probe_socks("127.0.0.1", 1080)
     by_id = {i.id: i for i in inds}
     assert by_id["socks.silent_accept"].triggered
     assert not by_id["socks.framing"].triggered
+    assert mock_sess.call_count == 2
+
+
+@patch.object(socks, "_socks_session")
+def test_socks_safe_mode_skips_socks4_recovery_on_silent(mock_sess):
+    mock_sess.return_value = _ok([b""])
+    with patch.object(socks, "is_safe_mode", return_value=True):
+        inds = socks.probe_socks("127.0.0.1", 1080)
+    by_id = {i.id: i for i in inds}
+    assert mock_sess.call_count == 1  # no SOCKS4 CONNECT recovery
+    assert not by_id["socks.silent_accept"].triggered
+    assert by_id["socks.silent_accept"].skipped or not by_id["socks.silent_accept"].triggered
+    assert by_id["socks.arbitrary_auth"].skipped
+
+
+@patch.object(socks, "_socks_session")
+def test_socks_silent_socks5_then_garbage_is_framing_not_silent(mock_sess):
+    mock_sess.side_effect = [
+        _ok([b""]),
+        _ok([b"HTTP/1.0 400\r\n"]),
+    ]
+    with patch.object(socks, "is_safe_mode", return_value=False):
+        inds = socks.probe_socks("127.0.0.1", 1080)
+    by_id = {i.id: i for i in inds}
+    assert by_id["socks.framing"].triggered
+    assert not by_id["socks.silent_accept"].triggered
+
+
+@patch.object(socks, "_socks_session")
+def test_socks_post_accept_reset_recovers_via_socks4(mock_sess):
+    """SOCKS5 greeting reset after TCP accept should not skip the whole suite."""
+
+    def side_effect(host, port, payloads, **kwargs):
+        del host, port, kwargs
+        if payloads and payloads[0][0] == socks.SOCKS5_VER:
+            return ([], "connection reset", True)
+        return _ok([_socks4_rep(socks.SOCKS4_GRANTED)])
+
+    mock_sess.side_effect = side_effect
+    with (
+        patch.object(socks, "entropy_varied_creds", return_value=_CREDS),
+        patch.object(socks, "jittered_reconnect_pause", return_value=0.0),
+        patch.object(socks, "is_safe_mode", return_value=False),
+    ):
+        inds = socks.probe_socks("127.0.0.1", 1080)
+    by_id = {i.id: i for i in inds}
+    assert not all(i.skipped for i in inds)
+    assert by_id["socks.connect_facade"].triggered  # dual SOCKS4 open-access
+    assert not by_id["socks.arbitrary_auth"].triggered
 
 
 @patch.object(socks, "_socks_session")
 def test_socks_framing_on_garbage(mock_sess):
-    mock_sess.return_value = ([b"HTTP/1.1 400 Bad Request\r\n"], "")
+    mock_sess.return_value = _ok([b"HTTP/1.1 400 Bad Request\r\n"])
     inds = socks.probe_socks("127.0.0.1", 1080)
     by_id = {i.id: i for i in inds}
     assert by_id["socks.framing"].triggered
@@ -86,8 +159,7 @@ def test_socks_framing_on_garbage(mock_sess):
 
 @patch.object(socks, "_socks_session")
 def test_socks5_method_facade(mock_sess):
-    # Offer 0x00/0x02 but server returns METHOD=0x01 (GSSAPI) — not offered.
-    mock_sess.return_value = ([_method_reply(0x01)], "")
+    mock_sess.return_value = _ok([_method_reply(0x01)])
     with patch.object(socks, "is_safe_mode", return_value=False):
         inds = socks.probe_socks("127.0.0.1", 1080)
     by_id = {i.id: i for i in inds}
@@ -100,14 +172,10 @@ def test_socks5_userpass_arbitrary_auth(mock_sess):
     def side_effect(host, port, payloads, **kwargs):
         del host, port, kwargs
         if len(payloads) == 1:
-            return ([_method_reply(socks.METHOD_USER_PASS)], "")
+            return _ok([_method_reply(socks.METHOD_USER_PASS)])
         if len(payloads) == 2 and payloads[1][0] == socks.AUTH_VER:
-            return ([_method_reply(socks.METHOD_USER_PASS), _auth_status(0)], "")
-        # sneaky CONNECT-without-auth: method then reject connect
-        return (
-            [_method_reply(socks.METHOD_USER_PASS), _connect_rep(0x02)],
-            "",
-        )
+            return _ok([_method_reply(socks.METHOD_USER_PASS), _auth_status(0)])
+        return _ok([_method_reply(socks.METHOD_USER_PASS), _connect_rep(0x02)])
 
     mock_sess.side_effect = side_effect
     with (
@@ -119,7 +187,8 @@ def test_socks5_userpass_arbitrary_auth(mock_sess):
     by_id = {i.id: i for i in inds}
     assert by_id["socks.arbitrary_auth"].triggered
     assert by_id["socks.arbitrary_auth"].fidelity == "decisive"
-    assert by_id["socks.state_nonpersist"].triggered  # identical STATUS=0 blobs
+    # Fixed STATUS=0 must not inflate state_nonpersist.
+    assert not by_id["socks.state_nonpersist"].triggered
 
 
 @patch.object(socks, "_socks_session")
@@ -127,14 +196,10 @@ def test_socks5_connect_without_auth_facade(mock_sess):
     def side_effect(host, port, payloads, **kwargs):
         del host, port, kwargs
         if len(payloads) == 1:
-            return ([_method_reply(socks.METHOD_USER_PASS)], "")
+            return _ok([_method_reply(socks.METHOD_USER_PASS)])
         if len(payloads) == 2 and payloads[1][0] == socks.AUTH_VER:
-            return ([_method_reply(socks.METHOD_USER_PASS), _auth_status(0x01)], "")
-        # CONNECT granted without completing USER/PASS
-        return (
-            [_method_reply(socks.METHOD_USER_PASS), _connect_rep(socks.REP_SUCCEEDED)],
-            "",
-        )
+            return _ok([_method_reply(socks.METHOD_USER_PASS), _auth_status(0x01)])
+        return _ok([_method_reply(socks.METHOD_USER_PASS), _connect_rep(socks.REP_SUCCEEDED)])
 
     mock_sess.side_effect = side_effect
     with (
@@ -153,14 +218,10 @@ def test_socks5_noauth_dual_connect_facade(mock_sess):
     def side_effect(host, port, payloads, **kwargs):
         del host, port, kwargs
         if len(payloads) == 1 and payloads[0][0] == socks.SOCKS5_VER:
-            return ([_method_reply(socks.METHOD_NO_AUTH)], "")
+            return _ok([_method_reply(socks.METHOD_NO_AUTH)])
         if len(payloads) == 2 and payloads[0][0] == socks.SOCKS5_VER:
-            return (
-                [_method_reply(socks.METHOD_NO_AUTH), _connect_rep(socks.REP_SUCCEEDED)],
-                "",
-            )
-        # SOCKS4 userid probes — reject
-        return ([_socks4_rep(socks.SOCKS4_REJECTED)], "")
+            return _ok([_method_reply(socks.METHOD_NO_AUTH), _connect_rep(socks.REP_SUCCEEDED)])
+        return _ok([_socks4_rep(socks.SOCKS4_REJECTED)])
 
     mock_sess.side_effect = side_effect
     with (
@@ -171,19 +232,20 @@ def test_socks5_noauth_dual_connect_facade(mock_sess):
         inds = socks.probe_socks("127.0.0.1", 1080)
     by_id = {i.id: i for i in inds}
     assert by_id["socks.connect_facade"].triggered
-    assert by_id["socks.state_nonpersist"].triggered
+    assert by_id["socks.state_nonpersist"].triggered  # identical full CONNECT grants
     assert not by_id["socks.arbitrary_auth"].triggered
 
 
 @patch.object(socks, "_socks_session")
-def test_socks4_dual_userid_auth(mock_sess):
-    """When greeting is SOCKS4-shaped, dual CD=0x5A is arbitrary_auth."""
+def test_socks5_noauth_rejects_short_connect_as_grant(mock_sess):
+    """A repeated 2-byte method reply must not count as CONNECT success."""
 
     def side_effect(host, port, payloads, **kwargs):
         del host, port, kwargs
-        if len(payloads) == 1 and payloads[0][0] == socks.SOCKS5_VER:
-            return ([_socks4_rep(socks.SOCKS4_GRANTED)], "")
-        return ([_socks4_rep(socks.SOCKS4_GRANTED)], "")
+        if len(payloads) == 1:
+            return _ok([_method_reply(socks.METHOD_NO_AUTH)])
+        # Listener echoes method selection instead of a CONNECT reply.
+        return _ok([_method_reply(socks.METHOD_NO_AUTH), _method_reply(socks.METHOD_NO_AUTH)])
 
     mock_sess.side_effect = side_effect
     with (
@@ -193,14 +255,36 @@ def test_socks4_dual_userid_auth(mock_sess):
     ):
         inds = socks.probe_socks("127.0.0.1", 1080)
     by_id = {i.id: i for i in inds}
-    assert by_id["socks.arbitrary_auth"].triggered
-    assert by_id["socks.state_nonpersist"].triggered  # identical CD=0x5A
-    assert not by_id["socks.connect_facade"].triggered  # auth-only, no double-count
+    assert not by_id["socks.connect_facade"].triggered
+    assert not by_id["socks.state_nonpersist"].triggered
+
+
+@patch.object(socks, "_socks_session")
+def test_socks4_dual_userid_is_connect_facade_not_auth(mock_sess):
+    """SOCKS4 USERID is not authentication — dual grants are open-access."""
+
+    def side_effect(host, port, payloads, **kwargs):
+        del host, port, kwargs
+        if len(payloads) == 1 and payloads[0][0] == socks.SOCKS5_VER:
+            return _ok([_socks4_rep(socks.SOCKS4_GRANTED)])
+        return _ok([_socks4_rep(socks.SOCKS4_GRANTED)])
+
+    mock_sess.side_effect = side_effect
+    with (
+        patch.object(socks, "entropy_varied_creds", return_value=_CREDS),
+        patch.object(socks, "jittered_reconnect_pause", return_value=0.0),
+        patch.object(socks, "is_safe_mode", return_value=False),
+    ):
+        inds = socks.probe_socks("127.0.0.1", 1080)
+    by_id = {i.id: i for i in inds}
+    assert by_id["socks.connect_facade"].triggered
+    assert not by_id["socks.arbitrary_auth"].triggered
+    assert not by_id["socks.state_nonpersist"].triggered
 
 
 @patch.object(socks, "_socks_session")
 def test_socks_safe_mode_framing_only(mock_sess):
-    mock_sess.return_value = ([_method_reply(socks.METHOD_NO_AUTH)], "")
+    mock_sess.return_value = _ok([_method_reply(socks.METHOD_NO_AUTH)])
     with patch.object(socks, "is_safe_mode", return_value=True):
         inds = socks.probe_socks("127.0.0.1", 1080)
     by_id = {i.id: i for i in inds}
@@ -214,7 +298,7 @@ def test_socks_safe_mode_framing_only(mock_sess):
 
 @patch.object(socks, "_socks_session")
 def test_socks_stock_lure_gated(mock_sess):
-    mock_sess.return_value = ([b"not-socks dionaea"], "")
+    mock_sess.return_value = _ok([b"not-socks dionaea"])
     with patch.object(socks, "is_safe_mode", return_value=False):
         inds = socks.probe_socks("127.0.0.1", 1080)
     by_id = {i.id: i for i in inds}
@@ -225,11 +309,7 @@ def test_socks_stock_lure_gated(mock_sess):
 
 @patch.object(socks, "_socks_session")
 def test_socks5_reject_all_is_clean(mock_sess):
-    def side_effect(host, port, payloads, **kwargs):
-        del host, port, kwargs
-        return ([_method_reply(socks.METHOD_NONE_ACCEPTABLE)], "")
-
-    mock_sess.side_effect = side_effect
+    mock_sess.side_effect = lambda *a, **k: _ok([_method_reply(socks.METHOD_NONE_ACCEPTABLE)])
     with (
         patch.object(socks, "jittered_reconnect_pause", return_value=0.0),
         patch.object(socks, "is_safe_mode", return_value=False),
@@ -245,18 +325,13 @@ def test_socks5_reject_all_is_clean(mock_sess):
 
 @patch.object(socks, "_socks_session")
 def test_socks5_identical_auth_reject_is_not_state(mock_sess):
-    """Honest servers replay the same STATUS=1 reject — not a freeze tell."""
-
     def side_effect(host, port, payloads, **kwargs):
         del host, port, kwargs
         if len(payloads) == 1:
-            return ([_method_reply(socks.METHOD_USER_PASS)], "")
+            return _ok([_method_reply(socks.METHOD_USER_PASS)])
         if len(payloads) == 2 and payloads[1][0] == socks.AUTH_VER:
-            return ([_method_reply(socks.METHOD_USER_PASS), _auth_status(0x01)], "")
-        return (
-            [_method_reply(socks.METHOD_USER_PASS), _connect_rep(0x02)],
-            "",
-        )
+            return _ok([_method_reply(socks.METHOD_USER_PASS), _auth_status(0x01)])
+        return _ok([_method_reply(socks.METHOD_USER_PASS), _connect_rep(0x02)])
 
     mock_sess.side_effect = side_effect
     with (
@@ -273,13 +348,11 @@ def test_socks5_identical_auth_reject_is_not_state(mock_sess):
 
 @patch.object(socks, "_socks_session")
 def test_socks4_only_recovers_from_silent_socks5(mock_sess):
-    """SOCKS4-only: mute SOCKS5 greeting, answer SOCKS4 CONNECT."""
-
     def side_effect(host, port, payloads, **kwargs):
         del host, port, kwargs
         if payloads and payloads[0][0] == socks.SOCKS5_VER:
-            return ([b""], "")
-        return ([_socks4_rep(socks.SOCKS4_GRANTED)], "")
+            return _ok([b""])
+        return _ok([_socks4_rep(socks.SOCKS4_GRANTED)])
 
     mock_sess.side_effect = side_effect
     with (
@@ -291,7 +364,26 @@ def test_socks4_only_recovers_from_silent_socks5(mock_sess):
     by_id = {i.id: i for i in inds}
     assert not by_id["socks.silent_accept"].triggered
     assert not by_id["socks.framing"].triggered
-    assert by_id["socks.arbitrary_auth"].triggered
+    assert by_id["socks.connect_facade"].triggered
+    assert not by_id["socks.arbitrary_auth"].triggered
+
+
+def test_recv_socks_frame_reassembles_method_reply():
+    sock = MagicMock()
+    sock.recv.side_effect = [b"\x05", b"\x00"]
+    assert socks._recv_socks_frame(sock, "method") == b"\x05\x00"
+
+
+def test_recv_socks_frame_reassembles_connect_ipv4():
+    sock = MagicMock()
+    # first byte, then REP RSV ATYP, then addr+port
+    sock.recv.side_effect = [
+        b"\x05",
+        bytes([0x00, 0x00, 0x01]),
+        bytes([192, 0, 2, 1, 0, 9]),
+    ]
+    frame = socks._recv_socks_frame(sock, "connect5")
+    assert socks._socks5_connect_granted(frame)
 
 
 def test_socks_lab_port_preset():

@@ -367,16 +367,17 @@ PROTOCOL_STRATEGIES: dict[str, dict[str, str]] = {
     },
     "socks": {
         "arbitrary_auth": (
-            "two entropy-varied SOCKS5 USER/PASS pairs both STATUS=0 · "
-            "two SOCKS4 userids both granted CONNECT"
+            "two entropy-varied SOCKS5 USER/PASS pairs both STATUS=0 "
+            "(SOCKS4 USERID is not authentication)"
         ),
         "state_nonpersist": (
-            "bitwise-identical method/auth/CONNECT replies across reconnects "
-            "with distinct client identity"
+            "bitwise-identical full SOCKS5 CONNECT success replies across "
+            "reconnects (fixed STATUS/CD codes alone are not scored)"
         ),
         "static_signature": (
             "greeting framing · METHOD not in offered list · CONNECT without "
-            "advertised auth · silent TCP accept · stock lure tokens"
+            "advertised auth · dual SOCKS4 open-access grants · silent TCP "
+            "accept · stock lure tokens"
         ),
     },
 }

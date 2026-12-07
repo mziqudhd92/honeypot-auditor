@@ -366,6 +366,9 @@ def _job_timeout_seconds(name: str) -> float:
     base = max(5.0, float(settings.timeout_seconds))
     if name == "deep":
         return max(90.0, base * 4.0, float(settings.deep_timeout_seconds))
+    # SOCKS may open several reconnect sessions (auth pairs + CONNECT + SOCKS4).
+    if name == "socks":
+        return max(22.0, base * 4.0 + 2.0)
     return base * 2.0 + 2.0
 
 

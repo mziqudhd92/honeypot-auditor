@@ -38,7 +38,7 @@ Authorization: any **public** target (single host or CIDR) requires
 | `--osint-only` | off | Passive only — no TCP/UDP protocol probes |
 | `--passive-first-confirm` | off | After high passive / with `--osint-only`, run `--safe-mode` verify |
 | `--dual-stack` | off | Resolve A+AAAA; compare IPv4 vs IPv6 |
-| `--output-nmap-exclude` | | Append IP when Honeyscore ≥ 60 |
+| `--output-nmap-exclude` | | Append IP when **global** host Honeyscore ≥ 60 (single-host path only; scoped single-port scores and CIDR subnet scans do not write this file) |
 | `--signature-pack` | | Declarative pack (`community` needs PyYAML) |
 | `--version` | | Package version |
 

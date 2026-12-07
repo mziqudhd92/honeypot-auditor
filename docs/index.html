@@ -552,10 +552,10 @@ honeypot-auditor --target HOST -p 22 --confirm-authorized --deep</pre>
         </p>
         <p>
           SOCKS speaks SOCKS5 (RFC 1928/1929) and SOCKS4 on TCP/1080 (lab <code>11080</code>)
-          with <strong>all three</strong> basic strategies: dual USER/PASS or SOCKS4 userid
-          grants, frozen method/auth/CONNECT replies, greeting/method/CONNECT façades,
-          silent accept, and gated stock lures. CONNECT probes target <code>192.0.2.1:9</code>
-          only — never tunnels payload.
+          with <strong>all three</strong> basic strategies: dual SOCKS5 USER/PASS grants,
+          frozen full CONNECT success replies, greeting/method/CONNECT façades (incl. dual
+          SOCKS4 open-access; USERID is not auth), silent accept after both probes, and gated
+          stock lures. CONNECT probes target <code>192.0.2.1:9</code> only — never tunnels payload.
           Guide: <a class="term-doc" href="strategies/socks/"><code>docs/strategies/socks/</code></a>.
         </p>
         <p>

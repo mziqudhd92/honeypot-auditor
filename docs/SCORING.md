@@ -142,10 +142,10 @@ façades over banner IOCs alone — see [`strategies/socks/`](strategies/socks/)
 
 | ID | Category | Notes |
 |----|----------|-------|
-| `socks.arbitrary_auth` | arbitrary_auth | Decisive when hit; dual USER/PASS or SOCKS4 userids granted |
-| `socks.state_nonpersist` | state_nonpersist | Identical **success** auth/CONNECT/SOCKS4 grant blobs only (rejects stay clean) |
-| `socks.framing` / `socks.method_facade` / `socks.connect_facade` | static_signature | Greeting · METHOD not offered · auth-bypass / open TEST-NET |
-| `socks.silent_accept` | static_signature | TCP accept with no SOCKS bytes after SOCKS5+SOCKS4 probes |
+| `socks.arbitrary_auth` | arbitrary_auth | Decisive when hit; dual SOCKS5 USER/PASS only (SOCKS4 USERID ≠ auth) |
+| `socks.state_nonpersist` | state_nonpersist | Identical **full** SOCKS5 CONNECT success replies only (fixed STATUS/CD stay clean) |
+| `socks.framing` / `socks.method_facade` / `socks.connect_facade` | static_signature | Greeting · METHOD not offered · auth-bypass / open TEST-NET / dual SOCKS4 open-access |
+| `socks.silent_accept` | static_signature | TCP accept with no SOCKS bytes after **both** SOCKS5+SOCKS4 probes |
 | `socks.stock_payload` | static_signature | Corroboration-gated lure tokens |
 
 Full strategy narrative and non-destructive policy: [`strategies/socks/`](strategies/socks/).

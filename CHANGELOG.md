@@ -6,6 +6,16 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed
+
+- SOCKS probe follow-ups from Codex review: gate `--safe-mode` before SOCKS4
+  CONNECT recovery; reassemble TCP frames; require full CONNECT replies; stop
+  scoring fixed STATUS/CD as `state_nonpersist`; treat dual SOCKS4 USERID grants
+  as open-access `connect_facade` (not `arbitrary_auth`); distinguish post-accept
+  reset from closed port; require dual-silent probes for `silent_accept`; share a
+  per-probe deadline (+ larger socks job budget); refresh `uv.lock` for 1.2.0;
+  clarify `--output-nmap-exclude` limits in `docs/CLI.md`.
+
 ## [1.2.0] - 2026-12-07
 
 Protocol + docs minor: DNS-over-TCP and SOCKS4/5 engines, OSS documentation hub
