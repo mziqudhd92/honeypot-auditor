@@ -65,6 +65,18 @@ Required reviewers are listed in `.github/CODEOWNERS` (analyzer, probes, plugins
 
 Use conventional prefixes: `feat:`, `fix:`, `docs:`, `test:`, `chore:`.
 
+## Documentation
+
+Docs live under [`docs/`](docs/README.md). The hub lists the **doc ↔ code contract**:
+
+- New protocol → `docs/strategies/<proto>/README.md`, transport stub under `docs/tcp/` or
+  `docs/udp/`, rows in README + `docs/strategies/README.md`, CHANGELOG Unreleased, and the
+  inventory table in `docs/README.md`.
+- New CLI flag → `docs/CLI.md` + README usage if user-facing.
+- New `--deep` indicator → `docs/DEEP.md` + a line in `docs/SCORING.md` when it affects weights.
+- Do not document features that are not in `main` yet; do not leave code features without a
+  strategy guide or CLI note.
+
 ## Scope
 
 In scope: new protocol tells, clearer scoring, docs, optional intel providers with explicit opt-in.

@@ -93,6 +93,15 @@ malformed POST  ──►  canned 200? → http.malformed_200 · silent TCP → 
 | `http.framework_404_session` | static_signature | medium | no | Werkzeug/gunicorn/uvicorn 404 issuing a session cookie. |
 | `http.silent_accept` | static_signature | medium | no | TCP accepted, request sent, no HTTP bytes before timeout (tarpit face). |
 
+C2-class HTTP faces (same probe module; never “CS ⇒ honeypot” alone):
+
+| ID | Strategy | Fidelity | Corroboration | What it means |
+|----|----------|----------|---------------|---------------|
+| `http.c2_panel_or_decoy` | static_signature | medium/low | **yes** | Stock CS-like empty 404/`text/plain`, or UI markers **with** a live-looking backend |
+| `http.c2_decoy_clone` | static_signature | high | no | Static Mythic/CS/Sliver HTML UI **without** a live control plane (`fingerprint_type=c2_decoy`) |
+
+Full policy: [`../c2-decoy/`](../c2-decoy/).
+
 ## Safe mode
 
 `--safe-mode` / `safe_mode`: `GET`/`HEAD` only. `http.dynamic_headers` and

@@ -12,13 +12,16 @@ TCP fallback → [`strategies/sip`](../strategies/sip/).
 src/honeypot_auditor/probes/udp/
   __init__.py      # re-exports discovery
   _engine.py       # UDPEngine + discover_udp_engines()
-  dns.py           # DNS RFC non-compliance engine
+  dns.py           # DNS RFC non-compliance engine (also TCP/53)
   ntp.py           # NTP RFC 5905 non-compliance engine
   ssdp.py          # SSDP/UPnP discovery engine
   tftp.py          # RFC 1350 + light RFC 2347
+  dhcp.py          # DHCP/BOOTP DISCOVER façade
+  netbios.py       # NBNS (+ TCP session face in strategies)
+  syslog.py        # UDP syslog + TCP RFC 6587
 
 docs/strategies/
-  dns/ ntp/ ssdp/ tftp/ snmp/   # strategy guides + code maps
+  dns/ ntp/ ssdp/ tftp/ snmp/ dhcp/ netbios/ syslog/
 docs/udp/
   README.md                     # this transport index (+ move stubs)
 ```
@@ -32,6 +35,9 @@ docs/udp/
 | TFTP | [strategies/tftp](../strategies/tftp/) | state + static |
 | SSDP | [strategies/ssdp](../strategies/ssdp/) | static only |
 | SNMP | [strategies/snmp](../strategies/snmp/) | auth + static |
+| DHCP | [strategies/dhcp](../strategies/dhcp/) | state + static |
+| NetBIOS | [strategies/netbios](../strategies/netbios/) | all three (UDP NBNS + TCP) |
+| Syslog | [strategies/syslog](../strategies/syslog/) | static only (UDP + TCP) |
 
 ## Discovery rules
 

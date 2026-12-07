@@ -1,6 +1,6 @@
 ```
 .______________________________________________________________________________.
-|  :: H-AUDITOR :: v1.1.0 :: "DIALING IN... CARRIER DETECTED" ::                |
+|  :: H-AUDITOR :: v1.2.0 :: "DIALING IN... CARRIER DETECTED" ::                |
 |------------------------------------------------------------------------------|
 |  "warez? nah. headers. we trade banners, not bins."                          |
 |  "if it answers any password, it ain't production — it's a lure."            |
@@ -22,15 +22,15 @@
 
 ```
   ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
-  █  >>> LIVE DEMO · v1.1.0 · DD-HONEYPOT · 5 SERVICES · -v / --deep <<<   █
+  █  >>> LIVE DEMO · v1.2.0 · DD-HONEYPOT · 5 SERVICES · -v / --deep <<<   █
   ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
 ```
 
-![dd-honeypot (DataTrap) demo v1.1.0 — SSH, Telnet, MySQL, Redis, PostgreSQL](docs/tutorials/dd-honeypot-lab-demo/honeypot-auditor-dd-honeypot-demo.gif)
+![dd-honeypot (DataTrap) demo v1.2.0 — SSH, Telnet, MySQL, Redis, PostgreSQL](docs/tutorials/dd-honeypot-lab-demo/honeypot-auditor-dd-honeypot-demo.gif)
 ```
   "five DataTrap faces on loopback: map the ports, run -v, then --deep.
    Honeyscore 100% — Confirmed Honeypot. same fingerprinter, new decoy."
-                        — dd-honeypot lab · v1.1.0 · authorized only
+                        — dd-honeypot lab · v1.2.0 · authorized only
 ```
 
 ```
@@ -60,6 +60,8 @@
 Passive intel ([Shodan Honeyscore](https://honeyscore.shodan.io/)) plus active,
 **non-destructive** probes across the usual decoy faces. Outputs a weighted
 **Honeyscore (0–100%)**, Rich console table, versioned JSON report.
+
+**Docs hub:** [docs/README.md](docs/README.md) · [CLI](docs/CLI.md) · [Deep mode](docs/DEEP.md) · [Strategies](docs/strategies/) · [Scoring](docs/SCORING.md) · [Exports](docs/EXPORTS.md)
 
 Quickstart Tutorials: [AWS Spot honeypot lab](docs/tutorials/aws-spot-honeypot-lab.md) · [Local web UI](docs/tutorials/web-ui.md) (`serve`, XP.css)
 
@@ -237,7 +239,7 @@ score/scoped formulas, fidelity, and the per-protocol matrix. See [`docs/SCORING
 
 The protocol table’s **Strategies** column counts active basic axes per face (up to
 **3**; **91** slots total). **Indicators** is the number of scored tells in that
-engine (**282** total). Shodan and co-tenancy are host-level. Co-tenancy will not
+engine (**284** basic protocol tells; `--deep` adds 27 `deep.*` — see [`docs/DEEP.md`](docs/DEEP.md)). Shodan and co-tenancy are host-level. Co-tenancy will not
 fire alone on multi-lure research stacks.
 
 ---
@@ -393,6 +395,6 @@ Vuln reports → [SECURITY.md](SECURITY.md)
 
 ```
 .------------------------------------------------------------------------------.
-|  h0n3yp0t 4ud1t0r · v1.1.0 · spread headers not malware · EOF · NO CARRIER   |
+|  h0n3yp0t 4ud1t0r · v1.2.0 · spread headers not malware · EOF · NO CARRIER   |
 '------------------------------------------------------------------------------'
 ```

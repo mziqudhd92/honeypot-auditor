@@ -14,6 +14,12 @@ Basic category weights (from `config.WEIGHTS`):
 
 Deep mode adds (`DEEP_WEIGHTS`): behavior 18%, coherence 15%, stack_fingerprint 12%, proto_conformance 12%, temporal 10%.
 
+**Counts:** basic protocol engines ship **284** scored indicators (**282** in the
+per-engine table + 2 C2-class HTTP tells; **91** active axes across **35**
+protocols). `--deep` adds **27** `deep.*` IDs — full inventory in
+[`DEEP.md`](DEEP.md). Passive intel / Nmap / corroboration / honeytoken tells are
+separate (see host-level table in DEEP.md).
+
 ### Intra-category corroboration
 
 Category weight is awarded on the first triggered tell. Each **additional** triggered
@@ -31,6 +37,8 @@ indicator in the **same** category adds **+7.5%** (cap **+15%**). Example: two
 | `deep.egress` | Contained egress silence after SSH bait DNS |
 
 `deep.latency_under_load` is corroboration-gated and skipped in `--safe-mode`. It is a probe indicator (not a YAML signature primitive).
+
+Complete `--deep` ID list (behavior, coherence, stack, FSM, co-tenancy): [`DEEP.md`](DEEP.md).
 
 ### IMAP / POP3 mail skins (basic probe)
 

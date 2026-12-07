@@ -31,14 +31,14 @@ That tree is the canonical place to audit and review strategies by protocol.
 | Axis catalog (code) | `PROTOCOL_STRATEGIES` in `src/honeypot_auditor/config/scoring.py` |
 
 README **Strategies** = active axes (up to 3; **91** slots). **Indicators** =
-scored tells (**282** total).
+scored tells (**284** basic total: 282 engine table + 2 C2 HTTP).
 
 ## `-p` extras
 
 `-p` maps well-known extras the same way: `443`/`8443` → HTTP (TLS),
 `8080`/`3128` → HTTP proxy, `139` → SMB, `993`/`1993` → IMAP (TLS/IMAPS),
 `8883`/`18883` → MQTT (TLS/MQTTS), `161`/`1161`/`10161` → SNMP (UDP),
-`53`/`15353` → DNS (UDP), `123`/`1123` → NTP (UDP), `69`/`1069` → TFTP (UDP),
+`53`/`15353` → DNS (UDP+TCP), `123`/`1123` → NTP (UDP), `69`/`1069` → TFTP (UDP),
 `1900`/`11900` → SSDP (UDP), `9200`/`19200` → Elasticsearch,
 `2375`/`12375` → Docker, `6443`/`16443` → Kubernetes API, `631`/`1631` → IPP,
 `11211`/`21211` → Memcached, `1723`/`11723` → PPTP, `1080`/`11080` → SOCKS,
@@ -47,10 +47,11 @@ scored tells (**282** total).
 Default preset (`--preset both`) probes IANA well-known ports **and** common
 lab/docker aliases. Override with `-p` / `--ports`. Closed faces are skipped,
 not scored. Port matrix: [README · Supported protocols / ports](../README.md).
+Docs hub: [`README.md`](README.md) · CLI: [`CLI.md`](CLI.md) · Deep: [`DEEP.md`](DEEP.md).
 
 ## Deep mode & optional layers
 
-`--deep` adds cross-protocol axes (shell semantics, HASSH/TCP stack, FSM fuzz,
-co-tenancy, serial + concurrent-load latency) on top of the basic strategies.
-Passive-intel providers and Nmap NSE (`-n`) are optional layers, not protocol
-engines.
+`--deep` adds cross-protocol axes (full ID list: [`DEEP.md`](DEEP.md) — shell
+semantics, HASSH/TCP stack, FSM fuzz, co-tenancy, serial + concurrent-load
+latency) on top of the basic strategies. Passive-intel providers and Nmap NSE
+(`-n`) are optional layers, not protocol engines.

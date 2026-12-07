@@ -13,8 +13,9 @@ src/honeypot_auditor/probes/
   ssh.py telnet.py ftp.py smtp.py http.py pop3.py imap.py smb.py …
   httpproxy.py mysql.py postgres.py git.py rdp.py mssql.py mongodb.py …
   redis.py mqtt.py elasticsearch.py docker.py ipp.py memcached.py kubernetes.py
+  socks.py pptp.py modbus.py
   sip.py                 # UDP first, TCP fallback
-  (udp/)                 # DNS / NTP / SSDP / TFTP — see docs/udp/
+  (udp/)                 # DNS / NTP / SSDP / TFTP / DHCP / NetBIOS / Syslog — see docs/udp/
 
 docs/strategies/<protocol>/   # strategy guide + code map (start here)
 docs/tcp/                     # this transport index (+ move stubs)
@@ -49,6 +50,7 @@ docs/tcp/                     # this transport index (+ move stubs)
 | Kubernetes | 6443 | 16443 | [strategies/kubernetes](../strategies/kubernetes/) | all three |
 | SIP | 5060 | 5060 | [strategies/sip](../strategies/sip/) | all three (UDP→TCP) |
 | PPTP | 1723 | 11723 | [strategies/pptp](../strategies/pptp/) | all three |
+| Modbus TCP | 502 | 1502 | [strategies/modbus](../strategies/modbus/) | state + static |
 | DNS | 53 | 15353 | [strategies/dns](../strategies/dns/) | all three (UDP + TCP length-prefix) |
 | SOCKS4/5 | 1080 | 11080 | [strategies/socks](../strategies/socks/) | all three |
 
@@ -78,6 +80,9 @@ Lab aliases come from the `docker-research` / `both` presets in
 | TFTP | [strategies/tftp](../strategies/tftp/) |
 | SSDP | [strategies/ssdp](../strategies/ssdp/) |
 | SNMP | [strategies/snmp](../strategies/snmp/) |
+| DHCP | [strategies/dhcp](../strategies/dhcp/) |
+| NetBIOS | [strategies/netbios](../strategies/netbios/) |
+| Syslog | [strategies/syslog](../strategies/syslog/) |
 
 ## Scoring
 

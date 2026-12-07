@@ -12,8 +12,10 @@ matchers, and tests.
 | **state_nonpersist** | Session or object state that a real daemon would keep |
 | **static_signature** | Framing, facade, stock lure, and conformance tells |
 
-**35** protocol folders · **91** active axis slots · **282** scored indicators.
-Host-level axes (Shodan / co-tenancy) are not per-protocol.
+**35** protocol engines · **91** active axis slots · **284** basic scored
+indicators (**282** in the per-engine table below + **2** C2-class HTTP tells in
+[`c2-decoy/`](c2-decoy/)). Host-level axes (Shodan / co-tenancy) are not
+per-protocol.
 
 Source of truth for axes: `PROTOCOL_STRATEGIES` in
 [`src/honeypot_auditor/config/scoring.py`](../../src/honeypot_auditor/config/scoring.py).
@@ -28,7 +30,7 @@ Source of truth for axes: `PROTOCOL_STRATEGIES` in
 | SMTP | TCP | 3 | 7 | [`smtp/`](smtp/) | [`smtp.py`](../../src/honeypot_auditor/probes/smtp.py) |
 | POP3 | TCP | 3 | 9 | [`pop3/`](pop3/) | [`pop3.py`](../../src/honeypot_auditor/probes/pop3.py) |
 | IMAP | TCP | 3 | 6 | [`imap/`](imap/) | [`imap.py`](../../src/honeypot_auditor/probes/imap.py) |
-| HTTP | TCP | 3 | 12 | [`http/`](http/) | [`http.py`](../../src/honeypot_auditor/probes/http.py) |
+| HTTP | TCP | 3 | 12† | [`http/`](http/) | [`http.py`](../../src/honeypot_auditor/probes/http.py) |
 | HTTP proxy | TCP | 3 | 4 | [`httpproxy/`](httpproxy/) | [`httpproxy.py`](../../src/honeypot_auditor/probes/httpproxy.py) |
 | SMB | TCP | 3 | 7 | [`smb/`](smb/) | [`smb.py`](../../src/honeypot_auditor/probes/smb.py) |
 | Redis | TCP | 3 | 18 | [`redis/`](redis/) | [`redis.py`](../../src/honeypot_auditor/probes/redis.py) |
@@ -57,6 +59,11 @@ Source of truth for axes: `PROTOCOL_STRATEGIES` in
 | Syslog | UDP+TCP | 1 | 2 | [`syslog/`](syslog/) | [`syslog.py`](../../src/honeypot_auditor/probes/udp/syslog.py) |
 | Modbus TCP | TCP | 2 | 5 | [`modbus/`](modbus/) | [`modbus.py`](../../src/honeypot_auditor/probes/modbus.py) |
 | SOCKS4/5 | TCP | 3 | 7 | [`socks/`](socks/) | [`socks.py`](../../src/honeypot_auditor/probes/socks.py) |
+
+† HTTP core table is **12**. Two additional C2-class IDs
+(`http.c2_panel_or_decoy`, `http.c2_decoy_clone`) live under
+[`c2-decoy/`](c2-decoy/) (not a separate `PROBE_BY_PROTOCOL` engine). Deep TLS
+path may also emit `tls.c2_panel_or_decoy` — see [`DEEP.md`](../DEEP.md).
 
 ## Review checklist (per protocol)
 

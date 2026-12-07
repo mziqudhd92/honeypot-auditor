@@ -6,6 +6,18 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-07
+
+Protocol + docs minor: DNS-over-TCP and SOCKS4/5 engines, OSS documentation hub
+(CLI / deep inventory / transport stubs), and CTI export hardening.
+
+### Changed
+
+- Documentation hub (`docs/README.md`), CLI reference (`docs/CLI.md`), and deep-mode
+  inventory (`docs/DEEP.md`); transport stubs for Modbus/DHCP/NetBIOS/Syslog; DNS
+  port docs corrected to UDP+TCP; indicator counts clarify basic **284** (282 engine
+  table + 2 C2 HTTP tells) vs **27** `deep.*` IDs.
+
 ### Added
 
 - **SOCKS4/SOCKS5** on TCP/1080 (lab 11080): greeting framing, method façade,
