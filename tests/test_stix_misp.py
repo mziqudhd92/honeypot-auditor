@@ -56,7 +56,8 @@ def test_stix_bundle_shape():
     }
     bundle = stix_export.build_stix_bundle(report)
     assert bundle["type"] == "bundle"
-    assert bundle["spec_version"] == "2.1"
+    assert "spec_version" not in bundle  # STIX 2.1 Bundle: type/id/objects only
+    assert set(bundle) <= {"type", "id", "objects"}
     assert "id" in bundle and bundle["id"].startswith("bundle--")
     types = {o["type"] for o in bundle["objects"]}
     assert "infrastructure" in types
@@ -70,6 +71,14 @@ def test_stix_bundle_shape():
     assert ipv4.get("x_honeypot_auditor_ja3s")
     x509 = next(o for o in bundle["objects"] if o["type"] == "x509-certificate")
     assert x509["hashes"]["SHA-256"] == "ab" * 32
+    for obj in bundle["objects"]:
+        if obj["type"] in {"infrastructure", "indicator", "relationship"}:
+            assert obj.get("created", "").endswith("Z")
+            assert obj.get("modified", "").endswith("Z")
+        if obj["type"] == "indicator":
+            assert "labels" not in obj
+            assert obj.get("indicator_types") == ["anomalous-activity"]
+            assert obj.get("valid_from", "").endswith("Z")
 
 
 def test_misp_event_has_attributes_and_tags():

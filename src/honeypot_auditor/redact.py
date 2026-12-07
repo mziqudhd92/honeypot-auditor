@@ -21,7 +21,9 @@ _PATTERNS: tuple[tuple[str, re.Pattern[str], str], ...] = (
     ("db_uri", re.compile(r"(?:postgres|mysql|mongodb)://[^\s\"']+", re.I), _REDACTED),
     ("canarytokens", re.compile(r"canarytokens\.com", re.I), _REDACTED),
     ("slack_bot", re.compile(r"xoxb-[0-9]+-[0-9]+-[A-Za-z0-9]+"), _REDACTED),
+    ("slack_user", re.compile(r"xox[pa]-[0-9]+-[0-9A-Za-z-]+"), _REDACTED),
     ("github_pat", re.compile(r"ghp_[A-Za-z0-9]{36}"), _REDACTED),
+    ("github_fine_pat", re.compile(r"github_pat_[A-Za-z0-9_]{20,}"), _REDACTED),
 )
 
 

@@ -81,6 +81,9 @@ are namespaced as `intel.<provider>.*`. Categories are restricted to:
 | `shodan` | Yes (alias → `passive_intel`) | Legacy plugins only |
 | `info` | **No** — never contributes to Honeyscore | Informational annotations only |
 
-Provider failures become skipped indicators, and API keys are redacted from errors and reports.
+Provider failures become skipped indicators. API keys are scrubbed from errors
+(`scrub_api_key`: full key, `id:secret` halves, `?key=` / Bearer / Basic) and
+honeytoken patterns in `evidence` / `detail` / `error` / `skip_reason` are
+redacted before JSON/SQLite export.
 
 See also [SIGNATURES.md](SIGNATURES.md) and [SCORING.md](SCORING.md).

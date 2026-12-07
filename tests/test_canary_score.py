@@ -55,6 +55,34 @@ def test_redact_indicators_emits_scoring_honeytoken_tell():
     assert info is None or not info.triggered or tell.triggered
 
 
+def test_redact_indicators_covers_error_and_skip_reason():
+    inds = [
+        Indicator(
+            id="shodan.honeyscore",
+            title="score",
+            category="passive_intel",
+            skipped=True,
+            skip_reason=f"failed {_fake_github_pat()}",
+            error=f"see {_fake_slack_bot_token()}",
+        )
+    ]
+    out = redact_indicators(inds)
+    ind = next(i for i in out if i.id == "shodan.honeyscore")
+    assert "[REDACTED_HONEYTOKEN]" in ind.skip_reason
+    assert "[REDACTED_HONEYTOKEN]" in ind.error
+    assert "ghp_" not in ind.skip_reason
+    assert "deception.honeytoken_exposed" in {i.id for i in out}
+
+
+def test_redact_fine_grained_github_and_slack_user():
+    fine = "github_pat_" + ("A" * 22) + "_" + ("B" * 59)
+    user = "xoxp-" + "1" * 10 + "-" + "2" * 10 + "-" + ("c" * 24)
+    for text in (fine, user):
+        out, found = redact(text)
+        assert found
+        assert "[REDACTED_HONEYTOKEN]" in out
+
+
 def test_honeytoken_contributes_to_score():
     inds = [
         Indicator(

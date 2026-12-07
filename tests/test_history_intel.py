@@ -42,7 +42,7 @@ def test_diverse_legacy_db_ics_is_high_sudden_buffet():
 def test_history_oversize_skips():
     from honeypot_auditor.probes.history_intel import HISTORY_MAX_BYTES
 
-    with patch("honeypot_auditor.probes.history_intel.urlopen") as mock_open:
+    with patch("honeypot_auditor.allowlist_http.allowlisted_urlopen") as mock_open:
         resp = MagicMock()
         resp.status = 200
         resp.read.return_value = b"x" * (HISTORY_MAX_BYTES + 10)
@@ -57,7 +57,7 @@ def test_history_oversize_skips():
 def test_history_error_scrubs_api_key_from_detail():
     keyed_url = "https://api.shodan.io/shodan/host/1.2.3.4?key=super-secret-key&history=true"
     with patch(
-        "honeypot_auditor.probes.history_intel.urlopen",
+        "honeypot_auditor.allowlist_http.allowlisted_urlopen",
         side_effect=OSError(f"HTTP Error 401: {keyed_url}"),
     ):
         rows, err = fetch_shodan_history("1.2.3.4", "super-secret-key")
@@ -68,7 +68,7 @@ def test_history_error_scrubs_api_key_from_detail():
 
 def test_history_timeout_skips():
     with patch(
-        "honeypot_auditor.probes.history_intel.urlopen",
+        "honeypot_auditor.allowlist_http.allowlisted_urlopen",
         side_effect=TimeoutError("timed out"),
     ):
         rows, err = fetch_shodan_history("203.0.113.10", "key")
@@ -141,14 +141,49 @@ def test_fetch_shodan_history_uses_host_endpoint_with_history_flag():
         def __exit__(self, *a):
             return False
 
-    def fake_urlopen(req, timeout=None):
+    def fake_urlopen(req, *, allowed_hosts=None, timeout=None):
         captured["full_url"] = req.full_url
         return _Resp()
 
-    with patch("honeypot_auditor.probes.history_intel.urlopen", side_effect=fake_urlopen):
+    with patch("honeypot_auditor.allowlist_http.allowlisted_urlopen", side_effect=fake_urlopen):
         rows, err = fetch_shodan_history("203.0.113.10", "test-key")
     assert err == ""
     assert rows
     assert "/shodan/host/203.0.113.10?" in captured["full_url"]
     assert "history=true" in captured["full_url"]
     assert "/history?" not in captured["full_url"]
+
+
+def test_shodan_history_flag_schedules_without_key():
+    """--shodan-history alone must surface the no-API-key skip, not a silent no-op."""
+    import argparse
+
+    from honeypot_auditor.cli import _probe_jobs
+    from honeypot_auditor.settings import settings
+
+    args = argparse.Namespace(
+        intel_key=[],
+        intel_provider=[],
+        shodan_key="",
+        shodan_history=True,
+        with_nmap=False,
+        deep=False,
+        safe_mode=True,
+    )
+    prev = (settings.osint_only, settings.passive_first, settings.passive_first_confirm, settings.safe_mode)
+    settings.osint_only = False
+    settings.passive_first = False
+    settings.passive_first_confirm = False
+    settings.safe_mode = True
+    try:
+        jobs = _probe_jobs("203.0.113.10", {"ssh": [22]}, args, include_shodan=True)
+        assert any(name == "shodan" for name, _ in jobs)
+        inds = dict(jobs)["shodan"]()
+        assert any(i.id == "shodan.sudden_buffet" and i.skipped for i in inds)
+    finally:
+        (
+            settings.osint_only,
+            settings.passive_first,
+            settings.passive_first_confirm,
+            settings.safe_mode,
+        ) = prev

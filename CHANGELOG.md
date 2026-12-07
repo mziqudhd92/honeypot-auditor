@@ -6,6 +6,20 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed
+
+- STIX 2.1 compliance: Bundle drops `spec_version`; Indicators use `indicator_types`
+  (not deprecated `labels`); timestamps normalize to UTC `Z`.
+- `--shodan-history` without a Shodan key now emits an explicit skip indicator
+  instead of a silent no-op.
+- Censys snapshot scoring no longer applies the Shodan 7-day history window
+  (missing `observed_at` still evaluates co-resident diversity).
+- Shodan recon / intel plugin errors scrub API keys; `redact_indicators` also
+  covers `error` / `skip_reason` before JSON export.
+- HTTPS passive-intel fetches re-check redirect targets against the host allowlist.
+- Expanded honeytoken redact families: Slack `xoxp`/`xoxa`, fine-grained
+  `github_pat_…`.
+
 ## [1.1.0] - 2026-11-04
 
 CTI-focused minor release: richer observables for export, safer C2/honeytoken

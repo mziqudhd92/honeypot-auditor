@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from urllib.parse import urlencode, urlsplit
-from urllib.request import Request, urlopen
+from urllib.request import Request
 
 from honeypot_auditor.config import USER_AGENT
 from honeypot_auditor.models import Indicator, skipped_indicator
@@ -53,7 +53,13 @@ def censys_provider(ip: str, api_key: str | None) -> list[Indicator]:
         token = auth.removeprefix("Bearer ").removeprefix("bearer ")
         req.add_header("Authorization", f"Bearer {token}")
     try:
-        with urlopen(req, timeout=min(8.0, settings.timeout_seconds)) as resp:  # nosec B310  # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
+        from honeypot_auditor.allowlist_http import allowlisted_urlopen
+
+        with allowlisted_urlopen(  # nosec B310  # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
+            req,
+            allowed_hosts=frozenset({"search.censys.io"}),
+            timeout=min(8.0, settings.timeout_seconds),
+        ) as resp:
             raw = resp.read(512_000 + 1)
             if len(raw) > 512_000:
                 return [
@@ -107,9 +113,9 @@ def censys_provider(ip: str, api_key: str | None) -> list[Indicator]:
         )
         if projected:
             rows.append(projected)
-    # Current host snapshot ≠ historical emergence. Reuse entropy helpers for family
-    # diversity, but never emit high-fidelity sudden_buffet from a co-resident snapshot.
-    ind = evaluate_sudden_buffet(rows)
+    # Current host snapshot ≠ historical emergence: ignore the 7-day history window
+    # so missing/stale observed_at still scores co-resident diversity as medium.
+    ind = evaluate_sudden_buffet(rows, windowed=False)
     if ind is None or not ind.triggered:
         return [
             Indicator(

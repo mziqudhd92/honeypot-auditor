@@ -56,9 +56,10 @@ def get_intel_provider(name: str) -> IntelProvider:
 
 
 def _safe_error(exc: Exception, api_key: str | None) -> str:
+    from honeypot_auditor.probes.history_intel import scrub_api_key
+
     detail = str(exc).strip() or type(exc).__name__
-    if api_key:
-        detail = detail.replace(api_key, "[REDACTED]")
+    detail = scrub_api_key(detail, api_key or "")
     return redact(detail)[0]
 
 

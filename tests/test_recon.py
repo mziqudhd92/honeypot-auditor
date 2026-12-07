@@ -21,7 +21,7 @@ def test_shodan_skipped_on_private_ip():
 
 
 def test_passive_intel_http_rejects_non_https_and_unapproved_hosts():
-    with patch("honeypot_auditor.probes.recon.urlopen") as mock_open:
+    with patch("honeypot_auditor.allowlist_http.allowlisted_urlopen") as mock_open:
         for url in (
             "http://api.shodan.io/labs/honeyscore/8.8.8.8",
             "https://api.shodan.io.evil.invalid/labs/honeyscore/8.8.8.8",
@@ -38,10 +38,26 @@ def test_passive_intel_http_allows_only_shodan_https_endpoint():
     response.status = 200
     response.read.return_value = b"0.25"
     response.__enter__.return_value = response
-    with patch("honeypot_auditor.probes.recon.urlopen", return_value=response) as mock_open:
+    with patch(
+        "honeypot_auditor.allowlist_http.allowlisted_urlopen", return_value=response
+    ) as mock_open:
         body, err = _http_get("https://api.shodan.io/labs/honeyscore/8.8.8.8", {"key": "synthetic"})
     assert (body, err) == ("0.25", "")
     assert mock_open.call_count == 1
+
+
+def test_passive_intel_http_scrubs_api_key_from_errors():
+    keyed = "https://api.shodan.io/labs/honeyscore/1.2.3.4?key=super-secret-shodan"
+    with patch(
+        "honeypot_auditor.allowlist_http.allowlisted_urlopen",
+        side_effect=OSError(f"HTTP Error 401: {keyed}"),
+    ):
+        body, err = _http_get(
+            "https://api.shodan.io/labs/honeyscore/1.2.3.4", {"key": "super-secret-shodan"}
+        )
+    assert body == ""
+    assert "super-secret-shodan" not in err
+    assert "[REDACTED]" in err
 
 
 @patch("honeypot_auditor.probes.recon._honeyscore", return_value=(0.85, ""))

@@ -570,11 +570,16 @@ def _probe_jobs(
         passive_inds.extend(provider_inds)
         jobs.append((f"intel:{provider}", _constant_indicators(provider_inds)))
 
-    if include_shodan and _shodan_requested(args, intel_keys):
+    want_history = bool(getattr(args, "shodan_history", False))
+    want_shodan = include_shodan and _shodan_requested(args, intel_keys)
+    # --shodan-history must never be a silent no-op: always schedule history (skip if no key).
+    if want_shodan or want_history:
         shodan_key = _resolve_shodan_key(args, intel_keys)
-        shodan_inds = shodan_lookup(ip, shodan_key or None)
-        if bool(getattr(args, "shodan_history", False)):
-            shodan_inds = [*shodan_inds, *shodan_history_indicators(ip, shodan_key or None)]
+        shodan_inds: list[Indicator] = []
+        if want_shodan:
+            shodan_inds.extend(shodan_lookup(ip, shodan_key or None))
+        if want_history:
+            shodan_inds.extend(shodan_history_indicators(ip, shodan_key or None))
         passive_inds.extend(shodan_inds)
         jobs.append(("shodan", _constant_indicators(shodan_inds)))
 

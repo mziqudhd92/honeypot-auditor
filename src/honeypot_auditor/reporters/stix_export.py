@@ -16,6 +16,23 @@ def _stix_id(obj_type: str) -> str:
     return f"{obj_type}--{uuid.uuid4()}"
 
 
+def _stix_ts(raw: str) -> str:
+    """Normalize timestamps to STIX 2.1 UTC with a ``Z`` designator."""
+    text = (raw or "").strip()
+    if not text:
+        return "1970-01-01T00:00:00.000Z"
+    if text.endswith("+00:00"):
+        return text[:-6] + "Z"
+    if text.endswith("-00:00"):
+        return text[:-6] + "Z"
+    if text.endswith("Z"):
+        return text
+    # Naive ISO local-ish stamps: treat as UTC for export consistency.
+    if "T" in text and "+" not in text[10:] and text.count("-") <= 2:
+        return text + "Z"
+    return text
+
+
 def _ip_sco_type(value: str) -> str:
     try:
         addr = ipaddress.ip_address((value or "").strip())
@@ -30,11 +47,14 @@ def build_stix_bundle(report: AuditReport) -> dict:
     Fingerprints (HASSH/JA3S/JA4S) ride as ``x_honeypot_auditor_*`` custom
     properties on the IP SCO (STIX-allowed vendor extensions) rather than
     inventing non-standard object types.
+
+    Bundle objects themselves only carry ``type`` / ``id`` / ``objects`` (no
+    ``spec_version`` on the Bundle). SDOs/SCOs keep ``spec_version: "2.1"``.
     """
     ctx = build_cti_context(report)
     objects: list[dict] = []
-    created = ctx.started_at or "1970-01-01T00:00:00.000Z"
-    modified = ctx.finished_at or created
+    created = _stix_ts(ctx.started_at or "")
+    modified = _stix_ts(ctx.finished_at or created)
 
     ip_type = _ip_sco_type(ctx.resolved_ip)
     ip_obj: dict = {
@@ -120,16 +140,18 @@ def build_stix_bundle(report: AuditReport) -> dict:
                 "modified": modified,
                 "name": ind.id,
                 "description": ind.detail or ind.title,
+                "indicator_types": ["anomalous-activity"],
                 "pattern": f"[{ip_type}:value = '{ctx.resolved_ip}']",
                 "pattern_type": "stix",
                 "valid_from": created,
-                "labels": [ind.category, ind.fidelity] if ind.category else [ind.fidelity],
+                "x_honeypot_auditor_category": ind.category or "",
+                "x_honeypot_auditor_fidelity": ind.fidelity or "",
             }
         )
+    # STIX 2.1 Bundle: type, id, objects only (no spec_version on the Bundle itself).
     return {
         "type": "bundle",
         "id": _stix_id("bundle"),
-        "spec_version": "2.1",
         "objects": objects,
     }
 
@@ -142,7 +164,6 @@ def build_stix_bundle_many(reports: list[AuditReport]) -> dict:
     return {
         "type": "bundle",
         "id": _stix_id("bundle"),
-        "spec_version": "2.1",
         "objects": objects,
     }
 

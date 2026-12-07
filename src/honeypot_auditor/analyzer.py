@@ -602,14 +602,17 @@ def redact_indicators(indicators: list[Indicator]) -> list[Indicator]:
     families: list[str] = []
     seen: set[str] = set()
     for ind in indicators:
-        for text in (ind.evidence, ind.detail):
+        # error / skip_reason can hold keyed URLs from passive-intel failures.
+        for text in (ind.evidence, ind.detail, ind.error, ind.skip_reason):
             for family in redact_match_families(text):
                 if family not in seen:
                     seen.add(family)
                     families.append(family)
         ev, _ = redact(ind.evidence)
         det, _ = redact(ind.detail)
-        out.append(replace(ind, evidence=ev, detail=det))
+        err, _ = redact(ind.error)
+        skip, _ = redact(ind.skip_reason)
+        out.append(replace(ind, evidence=ev, detail=det, error=err, skip_reason=skip))
     if families:
         out.append(
             Indicator(

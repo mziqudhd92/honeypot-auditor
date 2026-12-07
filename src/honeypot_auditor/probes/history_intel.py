@@ -7,7 +7,7 @@ import re
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from urllib.parse import urlencode, urlsplit
-from urllib.request import Request, urlopen
+from urllib.request import Request
 
 from honeypot_auditor.config import USER_AGENT
 from honeypot_auditor.config.history_families import (
@@ -114,19 +114,31 @@ def _parse_ts(raw: str) -> datetime | None:
     return None
 
 
-def evaluate_sudden_buffet(history_rows: list[dict[str, Any]]) -> Indicator | None:
-    """Entropy-based sudden buffet from projected history rows (fixtures/unit-testable)."""
+def evaluate_sudden_buffet(
+    history_rows: list[dict[str, Any]],
+    *,
+    windowed: bool = True,
+) -> Indicator | None:
+    """Entropy-based sudden buffet from projected history rows (fixtures/unit-testable).
+
+    When ``windowed`` is True (Shodan history), only rows with parseable timestamps
+    inside the 7-day window count. When False (Censys current snapshot), all
+    projected rows count — co-resident services are not historical emergence.
+    """
     projected = [p for p in (project_history_row(r) for r in history_rows) if p]
     if not projected:
         return None
-    now = datetime.now(UTC)
-    window_start = now - timedelta(days=SUDDEN_WINDOW_DAYS)
-    in_window: list[dict[str, Any]] = []
-    for row in projected:
-        ts = _parse_ts(str(row.get("timestamp") or ""))
-        # Unparseable / missing timestamps must not inflate the 7-day window.
-        if ts is not None and ts >= window_start:
-            in_window.append(row)
+    if windowed:
+        now = datetime.now(UTC)
+        window_start = now - timedelta(days=SUDDEN_WINDOW_DAYS)
+        in_window: list[dict[str, Any]] = []
+        for row in projected:
+            ts = _parse_ts(str(row.get("timestamp") or ""))
+            # Unparseable / missing timestamps must not inflate the 7-day window.
+            if ts is not None and ts >= window_start:
+                in_window.append(row)
+    else:
+        in_window = projected
     ports = {int(r["port"]) for r in in_window}
     if len(ports) < SUDDEN_MIN_PORTS:
         return None
@@ -181,7 +193,13 @@ def fetch_shodan_history(
     req = Request(full, headers={"User-Agent": USER_AGENT})
     to = timeout if timeout is not None else min(HISTORY_TIMEOUT_SECONDS, settings.timeout_seconds)
     try:
-        with urlopen(req, timeout=to) as resp:  # nosec B310  # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
+        from honeypot_auditor.allowlist_http import allowlisted_urlopen
+
+        with allowlisted_urlopen(  # nosec B310  # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
+            req,
+            allowed_hosts=frozenset({"api.shodan.io"}),
+            timeout=to,
+        ) as resp:
             raw = resp.read(max_bytes + 1)
             if len(raw) > max_bytes:
                 return [], f"history response exceeded {max_bytes} bytes; skipped"

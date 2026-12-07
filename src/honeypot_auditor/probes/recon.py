@@ -7,7 +7,7 @@ import shutil
 import socket
 from collections.abc import Mapping
 from urllib.parse import urlencode, urlsplit
-from urllib.request import Request, urlopen
+from urllib.request import Request
 
 from honeypot_auditor.config import (
     NMAP_HOST_TIMEOUT,
@@ -318,20 +318,28 @@ def nmap_scan(
 
 
 def _http_get(url: str, params: dict) -> tuple[str, str]:
+    from honeypot_auditor.allowlist_http import allowlisted_urlopen
+    from honeypot_auditor.probes.history_intel import scrub_api_key
+
     parsed = urlsplit(url)
     if parsed.scheme != "https" or parsed.hostname != "api.shodan.io":
         return "", "refusing passive-intel URL outside the HTTPS Shodan API allowlist"
+    api_key = str(params.get("key") or "")
     full = url + "?" + urlencode(params)
     req = Request(full, headers={"User-Agent": USER_AGENT})
     try:
-        # URL scheme and host are allowlisted immediately above; file/custom schemes cannot reach this sink.
-        with urlopen(req, timeout=settings.timeout_seconds) as resp:  # nosec B310  # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
+        # URL scheme and host are allowlisted; redirects are re-checked against api.shodan.io.
+        with allowlisted_urlopen(  # nosec B310  # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
+            req,
+            allowed_hosts=frozenset({"api.shodan.io"}),
+            timeout=settings.timeout_seconds,
+        ) as resp:
             body = resp.read().decode("utf-8", "replace")
             if resp.status >= 400:
-                return "", f"HTTP {resp.status}: {body[:200]}"
+                return "", scrub_api_key(f"HTTP {resp.status}: {body[:200]}", api_key)
             return body, ""
     except OSError as exc:
-        return "", str(exc)
+        return "", scrub_api_key(str(exc), api_key)
 
 
 def _honeyscore(ip: str, key: str) -> tuple[float | None, str]:
@@ -345,6 +353,8 @@ def _honeyscore(ip: str, key: str) -> tuple[float | None, str]:
 
 
 def _host_lookup(ip: str, key: str) -> tuple[dict, str]:
+    from honeypot_auditor.probes.history_intel import scrub_api_key
+
     shodan = optional_import("shodan")
     if shodan is not None:
         try:
@@ -352,19 +362,20 @@ def _host_lookup(ip: str, key: str) -> tuple[dict, str]:
             info = api.host(ip)
             return info if isinstance(info, dict) else {}, ""
         except Exception as exc:
-            sdk_err = str(exc)
+            sdk_err = scrub_api_key(str(exc), key)
     else:
         sdk_err = ""
 
     body, err = _http_get(SHODAN_HOST_URL.format(ip=ip), {"key": key})
     if err:
-        return {}, err if not sdk_err else f"{sdk_err}; REST: {err}"
+        combined = err if not sdk_err else f"{sdk_err}; REST: {err}"
+        return {}, scrub_api_key(combined, key)
     try:
         info = json.loads(body)
     except json.JSONDecodeError:
         return {}, f"invalid JSON from Shodan host API: {body[:80]!r}"
     if isinstance(info, dict) and info.get("error"):
-        return {}, str(info.get("error"))
+        return {}, scrub_api_key(str(info.get("error")), key)
     return info if isinstance(info, dict) else {}, ""
 
 
