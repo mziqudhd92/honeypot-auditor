@@ -75,7 +75,7 @@ Always require authorization for non-private targets (`--confirm-authorized`). N
 - IMAP probe guide: https://mziqudhd92.github.io/honeypot-auditor/IMAP.md
 - MQTT probe guide (behavioral tells): https://mziqudhd92.github.io/honeypot-auditor/MQTT.md
 - SNMP probe guide (RFC non-compliance strategies): https://mziqudhd92.github.io/honeypot-auditor/SNMP.md
-- DNS probe guide (UDP RFC non-compliance): https://mziqudhd92.github.io/honeypot-auditor/udp/DNS.md
+- DNS probe guide (UDP+TCP RFC non-compliance, AXFR/DNSSEC/large): https://mziqudhd92.github.io/honeypot-auditor/strategies/dns/
 - NTP probe guide (UDP RFC 5905 non-compliance): https://mziqudhd92.github.io/honeypot-auditor/udp/NTP.md
 - TFTP probe guide (TID / option RFC non-compliance): https://mziqudhd92.github.io/honeypot-auditor/udp/TFTP.md
 - SSDP/UPnP probe guide (incl. MAN/HOST façades): https://mziqudhd92.github.io/honeypot-auditor/udp/SSDP.md

@@ -6,6 +6,15 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added
+
+- **DNS-over-TCP** on port 53 (lab 15353): length-prefix framing
+  (`dns.tcp_framing`), synthetic AXFR for `.invalid` (`dns.tcp_axfr`),
+  TC=1 / incoherent large payloads (`dns.tcp_large`), and EDNS DO / DNSSEC
+  mishandling (`dns.tcp_dnssec`). UDP indicators unchanged; see
+  `docs/strategies/dns/`. TCP body reads are capped at 8192 bytes; AXFR hits
+  require answer-section RRs (authority-only SOA is not scored).
+
 ### Fixed
 
 - STIX 2.1 compliance: Bundle drops `spec_version`; Indicators use `indicator_types`

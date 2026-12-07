@@ -237,7 +237,7 @@ score/scoped formulas, fidelity, and the per-protocol matrix. See [`docs/SCORING
 
 The protocol table’s **Strategies** column counts active basic axes per face (up to
 **3**; **88** slots total). **Indicators** is the number of scored tells in that
-engine (**271** total). Shodan and co-tenancy are host-level. Co-tenancy will not
+engine (**275** total). Shodan and co-tenancy are host-level. Co-tenancy will not
 fire alone on multi-lure research stacks.
 
 ---
@@ -313,7 +313,7 @@ fire alone on multi-lure research stacks.
 | SIP | UDP→TCP | 5060 · 5060 | 3 | 5 | [SIP](docs/strategies/sip/) |
 | PPTP | TCP | 1723 · 11723 | 3 | 5 | [PPTP](docs/strategies/pptp/) |
 | SNMP | UDP | 161 · 1161 | 2 | 10 | [SNMP](docs/strategies/snmp/) |
-| DNS | UDP | 53 · 15353 | 3 | 12 | [DNS](docs/strategies/dns/) |
+| DNS | UDP+TCP | 53 · 15353 | 3 | 16 | [DNS](docs/strategies/dns/) |
 | NTP | UDP | 123 · 1123 | 3 | 11 | [NTP](docs/strategies/ntp/) |
 | TFTP | UDP | 69 · 1069 | 2 | 12 | [TFTP](docs/strategies/tftp/) |
 | SSDP | UDP | 1900 · 11900 | 1 | 13 | [SSDP](docs/strategies/ssdp/) |

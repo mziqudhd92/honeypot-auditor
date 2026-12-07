@@ -31,7 +31,7 @@ That tree is the canonical place to audit and review strategies by protocol.
 | Axis catalog (code) | `PROTOCOL_STRATEGIES` in `src/honeypot_auditor/config/scoring.py` |
 
 README **Strategies** = active axes (up to 3; **88** slots). **Indicators** =
-scored tells (**271** total).
+scored tells (**275** total).
 
 ## `-p` extras
 

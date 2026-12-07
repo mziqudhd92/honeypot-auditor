@@ -27,7 +27,7 @@ docs/udp/
 
 | Protocol | Guide | Axes |
 |----------|-------|------|
-| DNS | [strategies/dns](../strategies/dns/) | all three |
+| DNS | [strategies/dns](../strategies/dns/) | all three (UDP + TCP/53) |
 | NTP | [strategies/ntp](../strategies/ntp/) | all three |
 | TFTP | [strategies/tftp](../strategies/tftp/) | state + static |
 | SSDP | [strategies/ssdp](../strategies/ssdp/) | static only |

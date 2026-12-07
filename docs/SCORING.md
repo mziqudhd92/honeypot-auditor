@@ -129,8 +129,8 @@ Full indicator list, ports, safe-mode, and non-destructive policy: [`strategies/
 
 ### DNS RFC non-compliance (basic probe)
 
-DNS uses **all three** basic strategies (UDP/53). Prefer RFC facade / auth / state
-tells over banner IOCs alone — see [`strategies/dns/`](strategies/dns/).
+DNS uses **all three** basic strategies (UDP/53 + TCP/53). Prefer RFC facade /
+auth / state tells over banner IOCs alone — see [`strategies/dns/`](strategies/dns/).
 
 | ID | Category | Notes |
 |----|----------|-------|
@@ -140,6 +140,8 @@ tells over banner IOCs alone — see [`strategies/dns/`](strategies/dns/).
 | `dns.header_framing` / `dns.txid` / `dns.header_facade` / `dns.question_echo` | static_signature | High fidelity RFC tells |
 | `dns.rcode_stub` / `dns.edns_facade` / `dns.length_incoherence` | static_signature | NXDOMAIN / EDNS OPT facade / trailing bytes after declared sections |
 | `dns.case_encoding_mismatch` / `dns.stock_payload` | static_signature | Corroboration-gated (0x20 case + stock TXT/SOA lure) |
+| `dns.tcp_framing` / `dns.tcp_large` / `dns.tcp_dnssec` | static_signature | TCP length prefix · TC=1 / incoherent >512 · EDNS DO mishandling |
+| `dns.tcp_axfr` | static_signature | Decisive when hit; synthetic AXFR for `.invalid` returns NOERROR+answers |
 
 Full strategy narrative, probe flow, and non-destructive policy: [`strategies/dns/`](strategies/dns/).
 

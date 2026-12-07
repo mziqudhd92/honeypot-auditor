@@ -168,7 +168,9 @@ PROTOCOL_STRATEGIES: dict[str, dict[str, str]] = {
         "static_signature": (
             "header framing · txid echo · illegal OPCODE facade · question echo · "
             "RCODE stub on .invalid · response clone · 0x20 case mismatch · "
-            "EDNS OPT facade · message-length incoherence · stock TXT/SOA lure"
+            "EDNS OPT facade · message-length incoherence · stock TXT/SOA lure · "
+            "TCP length framing · synthetic AXFR façade · TC=1 / incoherent large "
+            "TCP payload · EDNS DO (DNSSEC) mishandling over TCP"
         ),
     },
     "ntp": {

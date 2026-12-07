@@ -1,14 +1,18 @@
 """DNS fingerprint engine (RFC 1035 + light RFC 6891 EDNS0).
 
-RFC non-compliance strategies (non-destructive QUERY only — never AXFR/UPDATE/ANY flood):
+RFC non-compliance strategies:
   · arbitrary_auth — two entropy-varied private-label / bogus-TLD queries both NOERROR
   · state_nonpersist — bitwise-identical positive answer · answer-section SOA serial
     frozen · AA/TTL contradiction (authority SOA on NXDOMAIN is not a freeze)
   · static_signature — header framing, txid echo, OPCODE facade, question echo,
     RCODE stub on .invalid, response clone, 0x20 case mismatch (gated),
-    EDNS FORMERR on valid OPT, stock TXT/SOA lure tokens (gated)
+    EDNS FORMERR on valid OPT, stock TXT/SOA lure tokens (gated),
+    DNS-over-TCP length framing · synthetic AXFR façade · TC=1 on TCP ·
+    DO-bit EDNS mishandling
 
-UDP/53 (lab 15353). See docs/strategies/dns/. Budget ≤8 UDP exchanges.
+UDP/53 + TCP/53 (lab 15353). See docs/strategies/dns/.
+Budget ≤8 UDP exchanges and ≤3 TCP sessions (never IXFR/ANY flood; one synthetic
+AXFR for `.invalid` only — no real-zone dump).
 """
 
 from __future__ import annotations
@@ -16,6 +20,7 @@ from __future__ import annotations
 import re
 import secrets
 import struct
+from contextlib import closing
 from dataclasses import dataclass
 
 from honeypot_auditor.models import Indicator, skipped_indicator
@@ -28,6 +33,8 @@ from honeypot_auditor.probes.common import (
     skip_suite,
 )
 from honeypot_auditor.probes.udp._engine import UDPEngine
+from honeypot_auditor.proxy_transport import create_connection
+from honeypot_auditor.settings import settings
 
 OPCODE_QUERY = 0
 OPCODE_IQUERY = 1
@@ -38,6 +45,9 @@ TYPE_A = 1
 TYPE_TXT = 16
 TYPE_SOA = 6
 TYPE_OPT = 41
+TYPE_RRSIG = 46
+TYPE_DNSKEY = 48
+TYPE_AXFR = 252
 CLASS_IN = 1
 
 RCODE_NOERROR = 0
@@ -46,6 +56,8 @@ RCODE_SERVFAIL = 2
 RCODE_NXDOMAIN = 3
 RCODE_NOTIMP = 4
 RCODE_REFUSED = 5
+RCODE_NOTAUTH = 9
+RCODE_NOTZONE = 10
 
 # Illegal/reserved OPCODE replies that real resolvers emit (RFC 1035 §4.1.1).
 # Only NOERROR (answered as a normal QUERY) is a façade tell.
@@ -120,6 +132,41 @@ _DNS_SKIP = (
         "DNS answer/authority rdata matches a stock honeypot lure",
         "static_signature",
     ),
+)
+
+_DNS_TCP_SKIP = (
+    (
+        "dns.tcp_framing",
+        "DNS-over-TCP length-prefix framing is invalid",
+        "static_signature",
+    ),
+    (
+        "dns.tcp_axfr",
+        "DNS-over-TCP accepts AXFR for a synthetic nonexistent zone",
+        "static_signature",
+    ),
+    (
+        "dns.tcp_large",
+        "DNS-over-TCP sets TC=1 or delivers an incoherent large message",
+        "static_signature",
+    ),
+    (
+        "dns.tcp_dnssec",
+        "DNS-over-TCP mishandles a valid EDNS DO (DNSSEC OK) bit",
+        "static_signature",
+    ),
+)
+
+_CLEAN_AXFR_RCODES = frozenset(
+    {
+        RCODE_FORMERR,
+        RCODE_SERVFAIL,
+        RCODE_NXDOMAIN,
+        RCODE_NOTIMP,
+        RCODE_REFUSED,
+        RCODE_NOTAUTH,
+        RCODE_NOTZONE,
+    }
 )
 
 _STOCK_TOKENS = (
@@ -362,10 +409,127 @@ def _encode_rr(rr: DnsRR) -> bytes:
     ) + rr.rdata
 
 
-def build_opt_rr(*, udp_payload: int = 1232, version: int = 0) -> DnsRR:
+def build_opt_rr(
+    *, udp_payload: int = 1232, version: int = 0, do: bool = False
+) -> DnsRR:
     # OPT: NAME=root, TYPE=41, CLASS=UDP payload, TTL=ext-rcode|version|flags
+    # DO (DNSSEC OK) is bit 15 of the flags field in the lower 16 bits of TTL.
     ttl = (version & 0xFF) << 16
+    if do:
+        ttl |= 0x8000
     return DnsRR(name="", rtype=TYPE_OPT, rclass=udp_payload & 0xFFFF, ttl=ttl, rdata=b"")
+
+
+# Probe-safe ceiling for one framed DNS TCP body. Still above the classic
+# 512-byte UDP limit (so tcp_large can fire) without allowing a peer to stall
+# the auditor on a claimed 65535-byte read.
+_MAX_TCP_DNS_MESSAGE = 8192
+
+
+@dataclass(frozen=True)
+class DnsTcpExchange:
+    """One DNS-over-TCP session: length-prefixed messages (RFC 1035 §4.2.2)."""
+
+    messages: tuple[bytes, ...]
+    error: str
+    raw: bytes = b""
+    declared_length: int = 0
+
+
+def pack_tcp_message(message: bytes) -> bytes:
+    """Prefix a DNS message with the 2-byte TCP length field."""
+    if len(message) > 0xFFFF:
+        raise ValueError("DNS TCP message exceeds 65535 bytes")
+    return struct.pack("!H", len(message)) + message
+
+
+def _recv_exact(sock, count: int) -> bytes:
+    """Read up to count bytes; a timeout keeps the partial read (framing evidence)."""
+    buf = b""
+    while len(buf) < count:
+        try:
+            chunk = sock.recv(count - len(buf))
+        except TimeoutError:
+            break
+        if not chunk:
+            break
+        buf += chunk
+    return buf
+
+
+def dns_tcp_exchange(
+    host: str,
+    port: int,
+    message: bytes,
+    *,
+    max_messages: int = 1,
+    timeout: float | None = None,
+) -> DnsTcpExchange:
+    """Send one length-prefixed DNS message; read up to ``max_messages`` replies."""
+    if timeout is None:
+        timeout = settings.timeout_seconds
+    max_messages = max(1, min(int(max_messages), 3))
+    try:
+        with closing(create_connection(host, port, timeout)) as sock:
+            sock.settimeout(timeout)
+            sock.sendall(pack_tcp_message(message))
+            messages: list[bytes] = []
+            raw = bytearray()
+            for _ in range(max_messages):
+                hdr = _recv_exact(sock, 2)
+                raw.extend(hdr)
+                if len(hdr) < 2:
+                    if messages:
+                        break
+                    return DnsTcpExchange(
+                        (),
+                        "short TCP length prefix" if hdr else "timed out",
+                        bytes(raw),
+                    )
+                length = int.from_bytes(hdr, "big")
+                if length < 12:
+                    body = _recv_exact(sock, min(max(length, 0), 512))
+                    raw.extend(body)
+                    return DnsTcpExchange(
+                        (body,) if body else (),
+                        f"TCP length {length} shorter than DNS header",
+                        bytes(raw),
+                        declared_length=length,
+                    )
+                if length > _MAX_TCP_DNS_MESSAGE:
+                    # Do not attempt a full 64KiB read — sample evidence only.
+                    body = _recv_exact(sock, _MAX_TCP_DNS_MESSAGE)
+                    raw.extend(body)
+                    return DnsTcpExchange(
+                        (body,) if body else (),
+                        (
+                            f"TCP length {length} exceeds probe cap "
+                            f"{_MAX_TCP_DNS_MESSAGE}"
+                        ),
+                        bytes(raw),
+                        declared_length=length,
+                    )
+                body = _recv_exact(sock, length)
+                raw.extend(body)
+                if len(body) != length:
+                    return DnsTcpExchange(
+                        tuple(messages) + ((body,) if body else ()),
+                        f"TCP length {length} delivered {len(body)}",
+                        bytes(raw),
+                        declared_length=length,
+                    )
+                messages.append(body)
+                # Stop early on a definitive non-success AXFR reply.
+                msg = parse_dns_message(body)
+                if (
+                    msg is not None
+                    and msg.qtype == TYPE_AXFR
+                    and msg.rcode != RCODE_NOERROR
+                ):
+                    break
+            return DnsTcpExchange(tuple(messages), "", bytes(raw))
+    except (OSError, ImportError) as exc:
+        return DnsTcpExchange((), closed_reason(str(exc)), b"")
 
 
 def build_query(
@@ -540,7 +704,243 @@ def _payload_sans_txid(data: bytes) -> bytes:
     return data[2:]
 
 
-def probe_dns(host: str, port: int) -> list[Indicator]:
+def _probe_dns_tcp(host: str, port: int) -> list[Indicator]:
+    """DNS-over-TCP: length framing, synthetic AXFR, large/TC, DO-bit DNSSEC."""
+    if is_safe_mode():
+        return skip_suite(
+            _DNS_TCP_SKIP, "safe-mode: handshake-only probe", protocol="dns"
+        )
+
+    qname = _mixed_case_qname()
+    base_txid = secrets.randbelow(0x10000) or 1
+    base_payload = build_query(qname, txid=base_txid, rd=True)
+    base_ex = dns_tcp_exchange(host, port, base_payload, max_messages=1)
+
+    if base_ex.error and not base_ex.messages:
+        return skip_suite(
+            _DNS_TCP_SKIP, closed_reason(base_ex.error), protocol="dns", error=base_ex.error
+        )
+
+    framing_hit = False
+    framing_detail = "TCP length-prefix framing ok"
+    large_hit = False
+    large_detail = "TCP reply TC=0 with coherent length"
+    base_msg: DnsMessage | None = None
+    base_body = base_ex.messages[0] if base_ex.messages else b""
+
+    if base_ex.error:
+        framing_hit = True
+        framing_detail = base_ex.error
+        # tcp_large is reserved for claimed/oversized (>512) delivery faults —
+        # a short truncated header is framing-only.
+        claimed = base_ex.declared_length
+        if claimed > 512 or "exceeds probe cap" in base_ex.error:
+            large_hit = True
+            large_detail = base_ex.error
+    elif not base_body:
+        framing_hit = True
+        framing_detail = "empty TCP DNS body after length prefix"
+    else:
+        base_msg = parse_dns_message(base_body)
+        declared = len(base_body)
+        if base_msg is None or base_msg.qr != 1:
+            framing_hit = True
+            framing_detail = (
+                f"TCP body was not a parseable DNS response ({declared} bytes)"
+                if base_msg is None
+                else f"QR={base_msg.qr} (expected 1)"
+            )
+        else:
+            framing_detail = (
+                f"TCP framed ok len={declared} txid={base_msg.txid} rcode={base_msg.rcode}"
+            )
+            if base_msg.tc:
+                large_hit = True
+                large_detail = "TC=1 on DNS-over-TCP (RFC 1035 §4.2.2 forbids truncation)"
+            elif declared > 512 and (
+                base_msg.end_pos < 0 or len(base_body) - base_msg.end_pos > 0
+            ):
+                large_hit = True
+                slack = len(base_body) - (base_msg.end_pos if base_msg.end_pos >= 0 else 0)
+                large_detail = (
+                    f"TCP message len={declared} with {slack} trailing/unparsed byte(s) "
+                    "(incoherent large payload)"
+                )
+            elif declared > 512:
+                large_detail = f"TCP large reply len={declared} parsed exactly (ok)"
+            else:
+                large_detail = f"TCP reply len={declared} TC=0 (ok)"
+
+    # --- synthetic AXFR for .invalid (one session, ≤3 messages) ---
+    axfr_qname = f"hpa-axfr-{secrets.token_hex(2)}.invalid"
+    axfr_txid = (base_txid + 11) % 0x10000 or 11
+    axfr_payload = build_query(
+        axfr_qname, txid=axfr_txid, rd=False, qtype=TYPE_AXFR
+    )
+    axfr_ex = dns_tcp_exchange(host, port, axfr_payload, max_messages=3)
+    axfr_skipped = bool(axfr_ex.error) and not axfr_ex.messages
+    axfr_hit = False
+    axfr_detail = "AXFR refused or unimplemented (ok)"
+    if axfr_ex.messages:
+        first = parse_dns_message(axfr_ex.messages[0])
+        if first is None:
+            axfr_hit = True
+            axfr_detail = "unparseable AXFR reply over TCP"
+        elif first.rcode == RCODE_NOERROR and first.ancount > 0 and any(
+            rr.rtype != TYPE_OPT for rr in first.answers
+        ):
+            # Answer-section RRs only. Authority SOA on NOERROR is NODATA-style
+            # and must not score as an AXFR façade by itself.
+            axfr_hit = True
+            axfr_detail = (
+                f"AXFR for {axfr_qname!r} returned NOERROR with "
+                f"{first.ancount} answer RR(s) across {len(axfr_ex.messages)} message(s)"
+            )
+        elif first.rcode in _CLEAN_AXFR_RCODES:
+            axfr_detail = f"AXFR rcode={first.rcode} (ok)"
+        else:
+            axfr_detail = f"AXFR rcode={first.rcode} ancount={first.ancount} (ok)"
+    elif axfr_skipped:
+        axfr_detail = axfr_ex.error or "no TCP reply to AXFR (skip)"
+
+    # --- DNSSEC DO bit over TCP (also exercises >512-capable EDNS path) ---
+    do_txid = (base_txid + 13) % 0x10000 or 13
+    do_payload = build_query(
+        qname,
+        txid=do_txid,
+        rd=True,
+        opt=build_opt_rr(udp_payload=4096, do=True),
+    )
+    do_ex = dns_tcp_exchange(host, port, do_payload, max_messages=1)
+    do_skipped = bool(do_ex.error) and not do_ex.messages
+    do_hit = False
+    do_detail = "EDNS DO accepted or ignored without FORMERR"
+    if do_ex.messages:
+        do_body = do_ex.messages[0]
+        do_msg = parse_dns_message(do_body)
+        if do_msg is None:
+            do_hit = True
+            do_detail = "unparseable reply to valid EDNS DO over TCP"
+        elif do_msg.rcode == RCODE_FORMERR:
+            do_hit = True
+            do_detail = "FORMERR for a valid EDNS DO bit over TCP (RFC 6891)"
+        elif any(rr.rtype in (TYPE_RRSIG, TYPE_DNSKEY) for rr in do_msg.answers) and any(
+            len(rr.rdata) < 8 for rr in do_msg.answers if rr.rtype in (TYPE_RRSIG, TYPE_DNSKEY)
+        ):
+            do_hit = True
+            do_detail = "truncated/bogus RRSIG/DNSKEY rdata in DO reply"
+        else:
+            do_detail = (
+                f"DO reply rcode={do_msg.rcode} len={len(do_body)} "
+                "(ok; RRSIG absence alone not scored)"
+            )
+        # Large incoherent DO reply also feeds tcp_large when baseline was small.
+        if (
+            not large_hit
+            and do_msg is not None
+            and do_msg.tc
+        ):
+            large_hit = True
+            large_detail = "TC=1 on DNS-over-TCP DO reply"
+        elif (
+            not large_hit
+            and len(do_body) > 512
+            and do_msg is not None
+            and do_msg.end_pos >= 0
+            and len(do_body) - do_msg.end_pos > 0
+        ):
+            large_hit = True
+            large_detail = (
+                f"DO TCP message len={len(do_body)} with "
+                f"{len(do_body) - do_msg.end_pos} trailing byte(s)"
+            )
+    elif do_skipped:
+        do_detail = do_ex.error or "no TCP reply to EDNS DO (skip)"
+
+    out: list[Indicator] = [
+        Indicator(
+            id="dns.tcp_framing",
+            title="DNS-over-TCP length-prefix framing is invalid",
+            category="static_signature",
+            triggered=framing_hit,
+            protocol="dns",
+            detail=framing_detail,
+            evidence=(base_ex.raw or base_body)[:256].hex(),
+            remediation=(
+                "Prefix each DNS message with a 2-byte length (RFC 1035 §4.2.2) "
+                "and deliver exactly that many bytes"
+            ),
+            fidelity="high",
+        ),
+        (
+            skipped_indicator(
+                "dns.tcp_axfr",
+                "DNS-over-TCP accepts AXFR for a synthetic nonexistent zone",
+                "static_signature",
+                axfr_detail,
+                protocol="dns",
+                error=axfr_ex.error,
+            )
+            if axfr_skipped
+            else Indicator(
+                id="dns.tcp_axfr",
+                title="DNS-over-TCP accepts AXFR for a synthetic nonexistent zone",
+                category="static_signature",
+                triggered=axfr_hit,
+                protocol="dns",
+                detail=axfr_detail,
+                evidence=(axfr_ex.raw or b"")[:256].hex(),
+                remediation=(
+                    "Refuse AXFR for zones you do not serve (REFUSED/NOTAUTH/NOTIMP); "
+                    "never transfer a reserved .invalid name"
+                ),
+                fidelity="decisive" if axfr_hit else "high",
+            )
+        ),
+        Indicator(
+            id="dns.tcp_large",
+            title="DNS-over-TCP sets TC=1 or delivers an incoherent large message",
+            category="static_signature",
+            triggered=large_hit,
+            protocol="dns",
+            detail=large_detail,
+            evidence=f"base_len={len(base_body)}",
+            remediation=(
+                "Never set TC on TCP; emit byte-exact messages for payloads that "
+                "exceed the classic 512-byte UDP limit (RFC 1035 §4.2.2)"
+            ),
+            fidelity="high" if large_hit else "medium",
+        ),
+        (
+            skipped_indicator(
+                "dns.tcp_dnssec",
+                "DNS-over-TCP mishandles a valid EDNS DO (DNSSEC OK) bit",
+                "static_signature",
+                do_detail,
+                protocol="dns",
+                error=do_ex.error,
+            )
+            if do_skipped
+            else Indicator(
+                id="dns.tcp_dnssec",
+                title="DNS-over-TCP mishandles a valid EDNS DO (DNSSEC OK) bit",
+                category="static_signature",
+                triggered=do_hit,
+                protocol="dns",
+                detail=do_detail,
+                evidence=(do_ex.raw or b"")[:256].hex(),
+                remediation=(
+                    "Accept or ignore a valid OPT with DO set without FORMERR "
+                    "(RFC 6891); do not emit truncated RRSIG/DNSKEY rdata"
+                ),
+                fidelity="high",
+            )
+        ),
+    ]
+    return out
+
+
+def _probe_dns_udp(host: str, port: int) -> list[Indicator]:
     qname = _mixed_case_qname()
     base_txid = secrets.randbelow(0x10000) or 1
     base_payload = build_query(qname, txid=base_txid, rd=True)
@@ -1006,22 +1406,33 @@ def probe_dns(host: str, port: int) -> list[Indicator]:
     ]
 
 
+def probe_dns(host: str, port: int) -> list[Indicator]:
+    """UDP RFC façade checks plus DNS-over-TCP framing / AXFR / large / DNSSEC."""
+    return _probe_dns_udp(host, port) + _probe_dns_tcp(host, port)
+
+
 UDP_ENGINE = UDPEngine(name="dns", probe=probe_dns)
 
 __all__ = [
     "CLASS_IN",
     "DnsMessage",
     "DnsRR",
+    "DnsTcpExchange",
     "OPCODE_ILLEGAL",
     "OPCODE_QUERY",
     "RCODE_FORMERR",
     "RCODE_NOERROR",
+    "RCODE_NOTAUTH",
     "RCODE_NOTIMP",
+    "RCODE_NOTZONE",
     "RCODE_NXDOMAIN",
     "RCODE_REFUSED",
     "RCODE_SERVFAIL",
     "TYPE_A",
+    "TYPE_AXFR",
+    "TYPE_DNSKEY",
     "TYPE_OPT",
+    "TYPE_RRSIG",
     "TYPE_SOA",
     "TYPE_TXT",
     "UDP_ENGINE",
@@ -1029,8 +1440,10 @@ __all__ = [
     "build_opt_rr",
     "build_query",
     "build_response",
+    "dns_tcp_exchange",
     "encode_qname",
     "pack_header",
+    "pack_tcp_message",
     "parse_dns_message",
     "probe_dns",
 ]

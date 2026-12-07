@@ -1,16 +1,18 @@
 # DNS probe
 
-Honeypot-auditor’s DNS engine speaks **classic DNS over UDP**
+Honeypot-auditor’s DNS engine speaks **classic DNS over UDP and TCP**
 ([RFC 1035](https://www.rfc-editor.org/rfc/rfc1035.html)) with a light
 [RFC 6891](https://www.rfc-editor.org/rfc/rfc6891.html) EDNS0 OPT check on
-**UDP/53** (lab **15353**).
+**UDP/53 + TCP/53** (lab **15353**).
 
 It targets shallow DNS stubs that answer without parsing the request: wrong
 transaction IDs, ignored question sections, illegal OPCODE facades, NXDOMAIN
 names answered as NOERROR, canned identical datagrams, broken 0x20 case echo,
 and EDNS FORMERR on a *valid* OPT. It also checks open-resolver-style acceptance
 of entropy-varied private-label queries and frozen/contradictory answer state
-across re-query. It does **not** rely on product IOC lists alone.
+across re-query. Over TCP it checks length-prefix framing, a synthetic AXFR for
+`.invalid`, TC=1 / incoherent large messages, and DO-bit (DNSSEC OK) mishandling.
+It does **not** rely on product IOC lists alone.
 
 ## Strategies
 
@@ -20,7 +22,7 @@ DNS activates **all three** basic scoring strategies
 | Strategy | Why it applies to DNS |
 |----------|------------------------|
 | **arbitrary_auth** | Two entropy-varied private-label / bogus-TLD queries both return **NOERROR** with answers/SOA (open-resolver / static SOA façade). Indicator: `dns.arbitrary_auth`. |
-| **static_signature** | Protocol-facade failures: header framing, txid, OPCODE/QR, question echo, RCODE stubs, response clones, 0x20 case, EDNS mishandling, message-length incoherence, stock lure TXT/SOA. |
+| **static_signature** | Protocol-facade failures: header framing, txid, OPCODE/QR, question echo, RCODE stubs, response clones, 0x20 case, EDNS mishandling, message-length incoherence, stock lure TXT/SOA, plus TCP length framing, synthetic AXFR façade, TC=1 / incoherent large TCP payloads, and EDNS DO mishandling. |
 | **state_nonpersist** | Re-query shows a bitwise-identical **positive** answer, a frozen SOA serial in the answer section, or an AA/TTL contradiction. Authority SOA on NXDOMAIN is not a freeze. Indicator: `dns.state_nonpersist`. |
 
 Detection philosophy:
@@ -31,33 +33,39 @@ Detection philosophy:
 4. **Byte-exact encoding** — a parseable response must consume exactly its declared sections: trailing pad bytes or miscounted ANCOUNT/ARCOUNT lengths score `dns.length_incoherence` (BIND/Unbound never pad unless an EDNS0 `PAD` option was requested).
 5. **Open-resolver façade** — two entropy-varied private-label queries must not both land NOERROR with answers/SOA (`dns.arbitrary_auth`).
 6. **Answer state** — after a short pause, re-query the baseline name; a bitwise-identical positive answer, a frozen SOA serial in the answer section, or an AA/TTL contradiction score `dns.state_nonpersist`. Authority SOA on NXDOMAIN/NODATA is normal negative caching.
-7. **Lure text last** — stock TXT/SOA tokens corroborate; weak strings need another hit.
+7. **DNS-over-TCP** — length-prefixed framing (RFC 1035 §4.2.2); one synthetic AXFR for `.invalid`; TC must stay 0 on TCP; a valid EDNS DO bit must not FORMERR.
+8. **Lure text last** — stock TXT/SOA tokens corroborate; weak strings need another hit.
 
 ## Non-destructive policy
 
 | Allowed | Never done |
 |---------|------------|
-| Single A QUERY for `hpaudit-<nonce>.invalid` (mixed-case 0x20) | AXFR / IXFR / zone transfer |
-| Second QUERY with a distinct transaction ID | ANY / amplification / large EDNS size games |
-| Two entropy-varied private-label / bogus-TLD QUERYs | Recursive open-resolver scanning beyond the target |
-| One reserved/illegal OPCODE probe | Forced truncation (`TC`) without a lab zone |
-| One QUERY carrying a valid EDNS0 OPT RR | DoH / DoT |
-| One re-query of the baseline name (state check) | Dynamic updates / NOTIFY |
+| Single A QUERY for `hpaudit-<nonce>.invalid` (mixed-case 0x20) | IXFR / ANY / amplification floods |
+| Second QUERY with a distinct transaction ID | Recursive open-resolver scanning beyond the target |
+| Two entropy-varied private-label / bogus-TLD QUERYs | Forced truncation games against live zones |
+| One reserved/illegal OPCODE probe | DoH / DoT |
+| One QUERY carrying a valid EDNS0 OPT RR | Dynamic updates / NOTIFY |
+| One re-query of the baseline name (state check) | Dumping a real served zone |
 | Inspect TXT/SOA rdata already returned | |
+| One length-prefixed TCP A QUERY | |
+| One synthetic AXFR for `hpa-axfr-<nonce>.invalid` (≤3 TCP messages) | |
+| One TCP QUERY with EDNS DO + 4096 UDP payload size | |
 
 Packet budget: ≤ **8** UDP exchanges per host (baseline, facade, clone, EDNS,
-dual auth queries, and one state re-query fit the budget).
+dual auth queries, and one state re-query) plus ≤ **3** TCP sessions (framing
+baseline, synthetic AXFR, DO/DNSSEC).
 
 ## Ports
 
 | Port | Mode |
 |------|------|
-| 53 | Production DNS (UDP) |
-| 15353 | Lab DNS (UDP) |
+| 53 | Production DNS (UDP + TCP) |
+| 15353 | Lab DNS (UDP + TCP) |
 
 ## Probe flow
 
 ```text
+UDP:
 A QUERY hPaUdIt-<n>.iNvAlId  ──►  header framing (QR=1 speaker)
         │
         ├─ safe-mode ──► stop (framing only)
@@ -71,6 +79,11 @@ A QUERY hPaUdIt-<n>.iNvAlId  ──►  header framing (QR=1 speaker)
         ├─ two private-label QUERYs → arbitrary_auth
         ├─ re-query baseline QNAME → state_nonpersist
         └─ TXT/SOA lure tokens → stock_payload (often corroboration-gated)
+
+TCP (skipped entirely in --safe-mode):
+length-prefixed A QUERY ──► tcp_framing / tcp_large (TC=1 or incoherent >512)
+synthetic AXFR .invalid ──► tcp_axfr (NOERROR+answers = façade)
+QUERY + OPT DO=1 / 4096 ──► tcp_dnssec (+ large incoherence)
 ```
 
 ## Indicators
@@ -87,7 +100,7 @@ A QUERY hPaUdIt-<n>.iNvAlId  ──►  header framing (QR=1 speaker)
 |----|----------|----------|---------------|---------|
 | `dns.state_nonpersist` | state_nonpersist | high when hit | no | Re-query shows a bitwise-identical positive answer, a frozen answer-section SOA serial, or an AA/TTL contradiction. |
 
-### Static / RFC conformance
+### Static / RFC conformance (UDP)
 
 | ID | Category | Fidelity | Corroboration | Trigger |
 |----|----------|----------|---------------|---------|
@@ -102,34 +115,46 @@ A QUERY hPaUdIt-<n>.iNvAlId  ──►  header framing (QR=1 speaker)
 | `dns.length_incoherence` | static_signature | high | no | Parseable response leaves trailing bytes after its declared sections — conformant encoders (BIND/Unbound) emit byte-exact messages and never pad unless EDNS0 `PAD` was requested. |
 | `dns.stock_payload` | static_signature | medium | **yes** (gated) | Answer/authority TXT or SOA rdata matches stock lure tokens (`honeypot`, `dionaea`, `opencanary`, `conpot`, `dns honeypot`, …). |
 
+### DNS-over-TCP
+
+| ID | Category | Fidelity | Corroboration | Trigger |
+|----|----------|----------|---------------|---------|
+| `dns.tcp_framing` | static_signature | high | no | TCP length prefix missing/short, length/body mismatch, or body not a QR=1 DNS message (RFC 1035 §4.2.2). |
+| `dns.tcp_axfr` | static_signature | **decisive** when hit | no | Synthetic AXFR for `.invalid` returns **NOERROR** with **answer-section** RRs. Authority-only SOA (NODATA-style) is not a hit. REFUSED / NOTAUTH / NOTIMP / NXDOMAIN / FORMERR are clean. |
+| `dns.tcp_large` | static_signature | high when hit | no | TC=1 on TCP, a >512-byte TCP message with trailing/unparsed bytes, or a claimed length above the 8192-byte probe cap (classic UDP limit bypass path). Short truncated deliveries stay framing-only. |
+| `dns.tcp_dnssec` | static_signature | high | no | Valid EDNS DO bit over TCP yields FORMERR, an unparseable reply, or truncated/bogus RRSIG/DNSKEY rdata. Timeout → skip; RRSIG absence alone is not a hit. |
+
 ## Safe mode
 
-`--safe-mode` / `safe_mode`: only header framing on the baseline QUERY response is
+`--safe-mode` / `safe_mode`: only UDP header framing on the baseline QUERY response is
 evaluated. Txid, facade, question, RCODE, clone, 0x20, EDNS, length, auth, state,
-and stock probes are skipped.
+stock, and **all TCP** probes are skipped.
 
 ## Spec references
 
-- [RFC 1035](https://www.rfc-editor.org/rfc/rfc1035.html) — DNS header, QD/AN, ID/QR/OPCODE/RCODE
-- [RFC 6891](https://www.rfc-editor.org/rfc/rfc6891.html) — EDNS0 OPT pseudo-RR
+- [RFC 1035](https://www.rfc-editor.org/rfc/rfc1035.html) — DNS header, QD/AN, ID/QR/OPCODE/RCODE, TCP length prefix (§4.2.2)
+- [RFC 6891](https://www.rfc-editor.org/rfc/rfc6891.html) — EDNS0 OPT pseudo-RR and DO bit
 - [RFC 2606](https://www.rfc-editor.org/rfc/rfc2606.html) — reserved `.invalid`
-- IANA: 53/udp DNS
+- IANA: 53/udp and 53/tcp DNS
 
 ## Scoring
 
 `PROTOCOL_STRATEGIES["dns"]` activates **all three** basic strategies.
-High-signal examples: `dns.arbitrary_auth` and `dns.response_clone` (`decisive`);
-`dns.state_nonpersist`, txid / header facade / question echo / RCODE stub / EDNS
-typically `high` when triggered. Gated tells (`case_encoding_mismatch`,
-`stock_payload`) need corroboration. See [`SCORING.md`](../../SCORING.md).
+High-signal examples: `dns.arbitrary_auth`, `dns.response_clone`, and
+`dns.tcp_axfr` (`decisive`); `dns.state_nonpersist`, txid / header facade /
+question echo / RCODE stub / EDNS / TCP framing typically `high` when triggered.
+Gated tells (`case_encoding_mismatch`, `stock_payload`) need corroboration.
+See [`SCORING.md`](../../SCORING.md).
 
 ## FP notes
 
 - **0x20 forwarders** — some recursive resolvers lowercase QNAMEs; `dns.case_encoding_mismatch` is corroboration-gated when it fires alone.
-- **Filtered UDP** — timeout / empty reply → suite skip (not a framing hit). ICMP refused (connected mode) likewise skips.
+- **Filtered UDP** — timeout / empty reply → UDP suite skip (not a framing hit). ICMP refused (connected mode) likewise skips. TCP is still attempted independently.
+- **Filtered TCP** — connect/refused/timeout → TCP indicators skipped (UDP may still score).
 - **EDNS-optional servers** — ignoring OPT without FORMERR is fine; only mishandling a valid OPT scores.
 - **Real NXDOMAIN vs NOERROR/NODATA** — probe uses `.invalid`; NOERROR *with answers* is the stub tell, not empty NOERROR/NODATA alone.
 - **Real open resolvers** — `dns.arbitrary_auth` can fire on intentional recursive faces; treat as a decoy signal in authorized honeypot audits, not as proof of malice alone.
+- **Authoritative AXFR policy** — real masters that REFUSE AXFR from unauthorized clients stay clean; only NOERROR+zone data for synthetic `.invalid` scores.
 
 
 ## Code map (for auditors)
@@ -140,6 +165,6 @@ typically `high` when triggered. Gated tells (`case_encoding_mismatch`,
 | Signature matchers | _(inline in probe / shared corpora)_ |
 | Tests | [`tests/udp/test_dns.py`](../../../tests/udp/test_dns.py) |
 | Strategy axes | `PROTOCOL_STRATEGIES["dns"]` in [`config/scoring.py`](../../../src/honeypot_auditor/config/scoring.py) |
-| Transport | UDP |
+| Transport | UDP + TCP (RFC 1035 §4.2.2 length prefix) |
 
 Review order: axes catalog → probe indicators → signature matchers → tests.
