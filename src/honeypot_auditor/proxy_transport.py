@@ -7,7 +7,11 @@ import re
 import socket
 from urllib.parse import urlparse
 
-from honeypot_auditor.settings import settings
+from honeypot_auditor.settings import (
+    effective_proxy_allow_local_dns,
+    effective_proxy_url,
+    settings,
+)
 
 _PROXY_SCHEME = re.compile(r"^socks5h?://", re.I)
 
@@ -44,25 +48,26 @@ def normalize_proxy_url(url: str, target_host: str, *, allow_local_dns: bool = F
 
 
 def resolve_proxy_url(target_host: str) -> str:
-    """Return normalized proxy URL from settings, or empty."""
-    raw = settings.proxy_url
+    """Return normalized proxy URL from settings (or per-audit context), or empty."""
+    raw = effective_proxy_url()
     if not raw:
         return ""
     return normalize_proxy_url(
         raw,
         target_host,
-        allow_local_dns=settings.proxy_allow_local_dns,
+        allow_local_dns=effective_proxy_allow_local_dns(),
     )
 
 
 def configure_requests_proxy() -> dict[str, str]:
     """Return requests-compatible proxy dict from settings."""
-    if not settings.proxy_url:
+    raw = effective_proxy_url()
+    if not raw:
         return {}
     url = normalize_proxy_url(
-        settings.proxy_url,
+        raw,
         "127.0.0.1",
-        allow_local_dns=settings.proxy_allow_local_dns,
+        allow_local_dns=effective_proxy_allow_local_dns(),
     )
     return {"http": url, "https": url}
 

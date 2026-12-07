@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import ipaddress
 import os
 import re
 import socket
@@ -38,7 +39,7 @@ from honeypot_auditor.probes.recon import nmap_scan, shodan_lookup
 from honeypot_auditor.reporters.console import render, render_subnet_summary
 from honeypot_auditor.reporters.json_export import export, export_nmap_exclude, export_subnet
 from honeypot_auditor.reporters.sarif import export_sarif, export_sarif_many
-from honeypot_auditor.settings import ProbeProfile, settings
+from honeypot_auditor.settings import ProbeProfile, bind_audit_settings, settings
 from honeypot_auditor.signatures.evaluate import evaluate_signatures
 
 if TYPE_CHECKING:
@@ -362,12 +363,14 @@ def _job_timeout_seconds(name: str) -> float:
 
     Non-deep jobs need headroom over a single ``tcp_transact`` (connect + full
     recv timeout); otherwise silent-accept / tarpit faces race the outer budget.
+    Job names are ``proto`` or ``proto:port`` (e.g. ``socks:1080``).
     """
     base = max(5.0, float(settings.timeout_seconds))
-    if name == "deep":
+    proto = (name or "").split(":", 1)[0]
+    if proto == "deep":
         return max(90.0, base * 4.0, float(settings.deep_timeout_seconds))
     # SOCKS may open several reconnect sessions (auth pairs + CONNECT + SOCKS4).
-    if name == "socks":
+    if proto == "socks":
         return max(22.0, base * 4.0 + 2.0)
     return base * 2.0 + 2.0
 
@@ -738,8 +741,13 @@ async def _audit_dual_stack(
     *,
     capabilities: dict | None = None,
     capability_warnings: list | None = None,
+    ipv4_addrs: list[str] | None = None,
+    ipv6_addrs: list[str] | None = None,
 ) -> AuditReport:
-    ipv4_addrs, ipv6_addrs = _resolve_dual_stack(target)
+    if ipv4_addrs is None or ipv6_addrs is None:
+        resolved_v4, resolved_v6 = _resolve_dual_stack(target)
+        ipv4_addrs = resolved_v4 if ipv4_addrs is None else ipv4_addrs
+        ipv6_addrs = resolved_v6 if ipv6_addrs is None else ipv6_addrs
     v4 = ipv4_addrs[0] if ipv4_addrs else ""
     v6 = ipv6_addrs[0] if ipv6_addrs else ""
     if not v4 and not v6:
@@ -808,6 +816,40 @@ async def _audit_dual_stack(
 
 
 async def _audit_host(
+    ip: str,
+    args: argparse.Namespace,
+    ports: dict[str, list[int]],
+    *,
+    include_shodan: bool,
+    progress=None,
+    task_id=None,
+    capabilities: dict | None = None,
+    capability_warnings: list | None = None,
+    target: str | None = None,
+    jobs: list[tuple[str, Callable[[], list[Indicator]]]] | None = None,
+) -> AuditReport:
+    with bind_audit_settings(
+        safe_mode=bool(getattr(args, "safe_mode", settings.safe_mode)),
+        proxy_url=str(getattr(args, "proxy", settings.proxy_url) or settings.proxy_url),
+        proxy_allow_local_dns=bool(
+            getattr(args, "proxy_allow_local_dns", settings.proxy_allow_local_dns)
+        ),
+    ):
+        return await _audit_host_bound(
+            ip,
+            args,
+            ports,
+            include_shodan=include_shodan,
+            progress=progress,
+            task_id=task_id,
+            capabilities=capabilities,
+            capability_warnings=capability_warnings,
+            target=target,
+            jobs=jobs,
+        )
+
+
+async def _audit_host_bound(
     ip: str,
     args: argparse.Namespace,
     ports: dict[str, list[int]],
@@ -927,6 +969,23 @@ async def run_audit(args: argparse.Namespace) -> int:
     print_cli_header(console)
     console.print(f"[dim]{TAGLINE}[/dim]\n")
 
+    # Refuse hostname+proxy before any local DNS resolution (auth or expand).
+    proxy_raw = (getattr(args, "proxy", "") or "").strip() or (
+        os.environ.get("HONEYPOT_AUDITOR_PROXY") or ""
+    ).strip()
+    if proxy_raw and not bool(getattr(args, "proxy_allow_local_dns", False)):
+        raw_target = (args.target or "").strip()
+        if raw_target and "/" not in raw_target:
+            try:
+                ipaddress.ip_address(raw_target)
+            except ValueError:
+                console.print(
+                    "[red]Refusing hostname target with --proxy without "
+                    "--proxy-allow-local-dns (local DNS leak). "
+                    "Pass a numeric IP or --proxy-allow-local-dns.[/red]"
+                )
+                return 2
+
     try:
         _normalize_preset_alias(args)
         scan_kind, hosts = expand_scan_targets(args.target)
@@ -975,12 +1034,27 @@ async def run_audit(args: argparse.Namespace) -> int:
 
     if scan_kind == "host":
         if settings.dual_stack and not re.match(r"^\d+\.\d+\.\d+\.\d+$", args.target):
+            ipv4_addrs, ipv6_addrs = _resolve_dual_stack(args.target)
+            dual_addrs = list(dict.fromkeys([*ipv4_addrs, *ipv6_addrs]))
+            if not dual_addrs:
+                console.print(f"[red]could not resolve A/AAAA for {args.target!r}[/red]")
+                return 2
+            public_dual = [a for a in dual_addrs if not is_private_or_loopback(a)]
+            if public_dual and not args.confirm_authorized:
+                console.print(
+                    "[red]Refusing dual-stack target with public address(es) "
+                    f"({', '.join(public_dual[:4])}) without --confirm-authorized. "
+                    "Probe only systems you own or have explicit permission to test.[/red]"
+                )
+                return 2
             report = await _audit_dual_stack(
                 args.target,
                 args,
                 ports,
                 capabilities=cap_dict,
                 capability_warnings=cap_warnings,
+                ipv4_addrs=ipv4_addrs,
+                ipv6_addrs=ipv6_addrs,
             )
             render(report, console=console, verbose=args.verbose)
             _write_report(report, args, report.resolved_ip, console)

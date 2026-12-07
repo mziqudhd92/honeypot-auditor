@@ -8,13 +8,13 @@ import time
 
 from honeypot_auditor.config import PROBE_PASSWORD_TEMPLATE, PROBE_USERNAME_TEMPLATE
 from honeypot_auditor.models import Indicator, skipped_indicator
-from honeypot_auditor.settings import settings
+from honeypot_auditor.settings import effective_safe_mode
 
 _HIGH_ENTROPY_ALPHABET = string.ascii_letters + string.digits + "-_."
 
 
 def is_safe_mode() -> bool:
-    return bool(settings.safe_mode)
+    return effective_safe_mode()
 
 
 def safe_skip_specs(

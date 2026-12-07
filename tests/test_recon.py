@@ -218,6 +218,33 @@ def test_nmap_skipped_no_open_ports(mock_open, mock_which):
 
 
 @patch("honeypot_auditor.probes.recon.shutil.which", return_value="/usr/bin/nmap")
+@patch("honeypot_auditor.probes.recon._open_tcp_ports", return_value=[1080])
+def test_nmap_excludes_socks_ports_only(mock_open, mock_which):
+    """SOCKS alone must not feed stock -sV (tunnel / SSRF risk)."""
+    fake_nmap = MagicMock()
+    with patch("honeypot_auditor.probes.recon.optional_import", return_value=fake_nmap):
+        inds = nmap_scan("127.0.0.1", {"socks": 1080}, enabled=True)
+    assert inds[0].skipped
+    assert "SOCKS" in inds[0].skip_reason
+    fake_nmap.PortScanner.assert_not_called()
+
+
+@patch("honeypot_auditor.probes.recon.shutil.which", return_value="/usr/bin/nmap")
+@patch("honeypot_auditor.probes.recon._open_tcp_ports", return_value=[22, 1080])
+def test_nmap_excludes_socks_but_scans_other_ports(mock_open, mock_which):
+    scanner = MagicMock()
+    scanner.all_hosts.return_value = []
+    fake_nmap = MagicMock()
+    fake_nmap.PortScanner.return_value = scanner
+    with patch("honeypot_auditor.probes.recon.optional_import", return_value=fake_nmap):
+        inds = nmap_scan("127.0.0.1", {"ssh": 22, "socks": 1080}, enabled=True)
+    arguments = scanner.scan.call_args.kwargs["arguments"]
+    assert "22" in arguments
+    assert "1080" not in arguments
+    assert "SOCKS" in inds[0].detail
+
+
+@patch("honeypot_auditor.probes.recon.shutil.which", return_value="/usr/bin/nmap")
 @patch("honeypot_auditor.probes.recon._open_tcp_ports", return_value=[22])
 def test_nmap_scan_failure(mock_open, mock_which):
     fake_nmap = MagicMock()

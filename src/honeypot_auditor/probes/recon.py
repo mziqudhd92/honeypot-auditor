@@ -87,7 +87,11 @@ def shodan_lookup(ip: str, api_key: str | None) -> list[Indicator]:
         reason = "Shodan does not index loopback/RFC1918 addresses"
         return [
             skipped_indicator(
-                "shodan.honeyscore", "Shodan Honeyscore > 0.6", "passive_intel", reason, protocol="shodan"
+                "shodan.honeyscore",
+                "Shodan Honeyscore > 0.6",
+                "passive_intel",
+                reason,
+                protocol="shodan",
             ),
             skipped_indicator(
                 "shodan.tags",
@@ -237,7 +241,24 @@ def nmap_scan(
             )
         ]
     # Version-scan every open preset port (unknown -sV on any protocol is a tell).
+    # Exclude SOCKS: stock nmap-service-probes SOCKS checks can CONNECT/tunnel
+    # beyond TEST-NET (SSRF / unintended egress). Our native socks engine covers that face.
     name_by_port = protocol_by_port(ports)
+    socks_excluded = [p for p in open_ports if name_by_port.get(p) == "socks"]
+    open_ports = [p for p in open_ports if name_by_port.get(p) != "socks"]
+    if not open_ports:
+        detail = "SOCKS ports excluded from Nmap -sV (tunnel risk); no other open TCP ports"
+        if socks_excluded:
+            detail += f" (excluded: {','.join(str(p) for p in socks_excluded)})"
+        return [
+            skipped_indicator(
+                "nmap.nse",
+                "Nmap -sV / NSE honeypot tells",
+                "static_signature",
+                detail,
+                protocol="nmap",
+            )
+        ]
     prioritized: list[int] = []
     for proto_name in NMAP_PORT_PRIORITY:
         for port in open_ports:
@@ -304,6 +325,11 @@ def nmap_scan(
         if triggers
         else ("-sV ran; no unknown fingerprint or lure flags. " + "; ".join(banners[:6]))
     )
+    if socks_excluded:
+        detail = (
+            f"SOCKS ports excluded from -sV (tunnel risk): "
+            f"{','.join(str(p) for p in socks_excluded)}. {detail}"
+        )
     return [
         Indicator(
             id="nmap.nse",

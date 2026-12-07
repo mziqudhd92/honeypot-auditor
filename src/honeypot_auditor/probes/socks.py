@@ -30,7 +30,15 @@ from honeypot_auditor.probes.common import (
     skip_suite,
 )
 from honeypot_auditor.proxy_transport import create_connection
+from honeypot_auditor.redact import redact
 from honeypot_auditor.settings import settings
+
+
+def _evidence_hex(data: bytes, limit: int = 128) -> str:
+    """Hex-encode reply bytes after honeytoken redaction on the text form."""
+    text_form, _ = redact(data.decode("latin-1", "replace"))
+    return text_form.encode("latin-1", "replace")[:limit].hex()
+
 
 SOCKS5_VER = 0x05
 SOCKS4_VER = 0x04
@@ -147,10 +155,18 @@ def build_socks4_connect(
     )
 
 
-def _recv_exact(sock, count: int) -> bytes:
+def _recv_exact(sock, count: int, *, deadline: float | None = None) -> bytes:
     """Read up to count bytes; timeout keeps the partial read (framing evidence)."""
     buf = b""
     while len(buf) < count:
+        if deadline is not None:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                break
+            try:
+                sock.settimeout(max(0.05, remaining))
+            except OSError:
+                pass
         try:
             chunk = sock.recv(count - len(buf))
         except TimeoutError:
@@ -159,6 +175,28 @@ def _recv_exact(sock, count: int) -> bytes:
             break
         buf += chunk
     return buf
+
+
+def _drain_unexpected(sock, already: bytes, *, deadline: float | None = None) -> bytes:
+    """Append any immediately available trailing bytes (overlong frame detection)."""
+    if deadline is not None and deadline - time.monotonic() <= 0:
+        return already
+    try:
+        sock.settimeout(0.05)
+        extra = sock.recv(512)
+    except TimeoutError:
+        return already
+    except OSError:
+        return already
+    finally:
+        if deadline is not None:
+            try:
+                sock.settimeout(max(0.05, deadline - time.monotonic()))
+            except OSError:
+                pass
+    if not isinstance(extra, (bytes, bytearray)) or not extra:
+        return already
+    return already + bytes(extra)
 
 
 def _socks5_connect_needed(atyp: int, domain_len: int = 0) -> int:
@@ -171,48 +209,52 @@ def _socks5_connect_needed(atyp: int, domain_len: int = 0) -> int:
     return 4
 
 
-def _recv_socks_frame(sock, expect: ExpectKind) -> bytes:
+def _recv_socks_frame(sock, expect: ExpectKind, *, deadline: float | None = None) -> bytes:
     """Reassemble one SOCKS reply frame for the expected exchange."""
-    first = _recv_exact(sock, 1)
+    first = _recv_exact(sock, 1, deadline=deadline)
     if not first:
         return b""
 
     if expect == "method":
         if first[0] != SOCKS5_VER:
-            return first + _recv_exact(sock, 511)
-        return first + _recv_exact(sock, 1)
+            return first + _recv_exact(sock, 511, deadline=deadline)
+        frame = first + _recv_exact(sock, 1, deadline=deadline)
+        # Overlong method replies leave bytes that poison the next exchange.
+        return _drain_unexpected(sock, frame, deadline=deadline)
 
     if expect == "auth":
         if first[0] != AUTH_VER:
-            return first + _recv_exact(sock, 511)
-        return first + _recv_exact(sock, 1)
+            return first + _recv_exact(sock, 511, deadline=deadline)
+        frame = first + _recv_exact(sock, 1, deadline=deadline)
+        return _drain_unexpected(sock, frame, deadline=deadline)
 
     if expect == "connect5":
         if first[0] != SOCKS5_VER:
-            return first + _recv_exact(sock, 511)
-        hdr = first + _recv_exact(sock, 3)  # REP RSV ATYP
+            return first + _recv_exact(sock, 511, deadline=deadline)
+        hdr = first + _recv_exact(sock, 3, deadline=deadline)  # REP RSV ATYP
         if len(hdr) < 4:
             return hdr
         atyp = hdr[3]
         if atyp == ATYP_DOMAIN:
-            dlen_b = _recv_exact(sock, 1)
+            dlen_b = _recv_exact(sock, 1, deadline=deadline)
             if not dlen_b:
                 return hdr
             need = _socks5_connect_needed(atyp, dlen_b[0]) - 5
-            return hdr + dlen_b + _recv_exact(sock, max(0, need))
+            return hdr + dlen_b + _recv_exact(sock, max(0, need), deadline=deadline)
         need = _socks5_connect_needed(atyp) - 4
-        return hdr + _recv_exact(sock, max(0, need))
+        return hdr + _recv_exact(sock, max(0, need), deadline=deadline)
 
     if expect == "socks4":
         # SOCKS4 replies use VN=0x00; read full 8-byte reply when possible.
-        return first + _recv_exact(sock, 7)
+        return first + _recv_exact(sock, 7, deadline=deadline)
 
     # greeting: SOCKS5 method (2) or SOCKS4 reply (8) or garbage evidence
     if first[0] == SOCKS5_VER:
-        return first + _recv_exact(sock, 1)
+        frame = first + _recv_exact(sock, 1, deadline=deadline)
+        return _drain_unexpected(sock, frame, deadline=deadline)
     if first[0] == 0x00:
-        return first + _recv_exact(sock, 7)
-    return first + _recv_exact(sock, 511)
+        return first + _recv_exact(sock, 7, deadline=deadline)
+    return first + _recv_exact(sock, 511, deadline=deadline)
 
 
 def _expect_for_payload(payload: bytes, index: int, previous: list[bytes]) -> ExpectKind:
@@ -247,6 +289,7 @@ def _socks_session(
     payloads: list[bytes],
     *,
     timeout: float | None = None,
+    deadline: float | None = None,
 ) -> tuple[list[bytes], str, bool]:
     """One TCP session: send each payload and collect one reassembled reply each.
 
@@ -255,18 +298,34 @@ def _socks_session(
     """
     if timeout is None:
         timeout = settings.timeout_seconds
-    timeout = max(0.05, float(timeout))
+    if deadline is None:
+        deadline = time.monotonic() + max(0.05, float(timeout))
+    remaining = max(0.05, deadline - time.monotonic())
+    timeout = max(0.05, min(float(timeout), remaining))
     replies: list[bytes] = []
     connected = False
     try:
         with closing(create_connection(host, port, timeout)) as sock:
             connected = True
-            sock.settimeout(timeout)
             for idx, payload in enumerate(payloads):
+                left = deadline - time.monotonic()
+                if left <= 0:
+                    return replies, "budget exhausted", connected
+                sock.settimeout(max(0.05, left))
                 if payload:
                     sock.sendall(payload)
                 expect = _expect_for_payload(payload, idx, replies)
-                replies.append(_recv_socks_frame(sock, expect))
+                # Do not continue after an invalid method selection in-session.
+                frame = _recv_socks_frame(sock, expect, deadline=deadline)
+                replies.append(frame)
+                if (
+                    expect in {"method", "greeting"}
+                    and payload
+                    and payload[0] == SOCKS5_VER
+                    and len(payloads) > idx + 1
+                    and not _is_socks5_method_reply(frame)
+                ):
+                    break
             return replies, "", connected
     except (OSError, ImportError) as exc:
         return replies, closed_reason(str(exc)), connected
@@ -368,7 +427,13 @@ def _session(
 ) -> tuple[list[bytes], str, bool]:
     if budget.exhausted():
         return [], "budget exhausted", False
-    return _socks_session(host, port, payloads, timeout=budget.session_timeout())
+    return _socks_session(
+        host,
+        port,
+        payloads,
+        timeout=budget.session_timeout(),
+        deadline=budget._deadline,
+    )
 
 
 def probe_socks(host: str, port: int) -> list[Indicator]:
@@ -532,6 +597,37 @@ def probe_socks(host: str, port: int) -> list[Indicator]:
                 )
         return out_safe
 
+    # Transport / budget / EOF never become framing — need observed bytes.
+    if not raw:
+        reason = err or (
+            "budget exhausted before SOCKS4 recovery"
+            if budget.exhausted()
+            else "empty SOCKS reply (transport/timeout)"
+        )
+        return [
+            skipped_indicator(*_SOCKS_SKIP[0], reason, protocol="socks"),
+            skipped_indicator(*_SOCKS_SKIP[1], reason, protocol="socks"),
+            Indicator(
+                id="socks.framing",
+                title="SOCKS greeting reply framing is invalid",
+                category="static_signature",
+                triggered=False,
+                protocol="socks",
+                detail=reason,
+            ),
+            skipped_indicator(*_SOCKS_SKIP[3], reason, protocol="socks"),
+            skipped_indicator(*_SOCKS_SKIP[4], reason, protocol="socks"),
+            Indicator(
+                id="socks.silent_accept",
+                title="SOCKS port TCP accepts then returns no response",
+                category="static_signature",
+                triggered=False,
+                protocol="socks",
+                detail="incomplete silent probe (SOCKS4 recovery not dual-completed)",
+            ),
+            skipped_indicator(*_SOCKS_SKIP[6], reason, protocol="socks"),
+        ]
+
     framing_hit = not (socks5 or socks4_shaped)
     framing_detail = (
         f"unrecognized greeting reply ({len(raw)} bytes)"
@@ -545,6 +641,10 @@ def probe_socks(host: str, port: int) -> list[Indicator]:
 
     lure = _stock_hit(raw)
     stock_hit = bool(lure)
+    # Same-banner framing+stock must not self-corroborate — fold lure into framing.
+    if framing_hit and stock_hit:
+        framing_detail = f"{framing_detail}; stock lure {lure!r}"
+        stock_hit = False
 
     if safe:
         out: list[Indicator] = []
@@ -558,7 +658,7 @@ def probe_socks(host: str, port: int) -> list[Indicator]:
                         triggered=framing_hit,
                         protocol="socks",
                         detail=framing_detail,
-                        evidence=raw[:128].hex(),
+                        evidence=_evidence_hex(raw),
                         remediation="Reply with a SOCKS5 method selection (VER=5) or SOCKS4 VN=0 reply",
                         fidelity="high",
                     )
@@ -594,7 +694,7 @@ def probe_socks(host: str, port: int) -> list[Indicator]:
                 triggered=True,
                 protocol="socks",
                 detail=framing_detail,
-                evidence=raw[:128].hex(),
+                evidence=_evidence_hex(raw),
                 remediation="Reply with a SOCKS5 method selection (VER=5) or SOCKS4 VN=0 reply",
                 fidelity="high",
             ),
@@ -612,13 +712,16 @@ def probe_socks(host: str, port: int) -> list[Indicator]:
                 id="socks.stock_payload",
                 title="SOCKS reply matches a stock honeypot lure",
                 category="static_signature",
-                triggered=stock_hit,
+                triggered=False,
                 protocol="socks",
-                detail=f"matched lure {lure!r}" if stock_hit else "no stock lure token",
+                detail=(
+                    f"lure {lure!r} folded into socks.framing (same banner)"
+                    if lure
+                    else "no stock lure token"
+                ),
                 evidence=lure,
                 remediation="Avoid canned honeypot lure strings in SOCKS replies",
                 fidelity="medium",
-                requires_corroboration=True if stock_hit else False,
             ),
         ]
 
@@ -638,9 +741,10 @@ def probe_socks(host: str, port: int) -> list[Indicator]:
     auth_detail = "auth not evaluated"
     connect_hit = False
     connect_detail = "CONNECT façade not evaluated"
+    connect_kind = ""  # "auth_bypass" | "open_proxy" | ""
     state_hit = False
     state_detail = "state not evaluated"
-    evidence_bits: list[str] = [raw[:64].hex()]
+    evidence_bits: list[str] = [_evidence_hex(raw, 64)]
 
     if socks5 and method == METHOD_USER_PASS:
         low, high = entropy_varied_creds()
@@ -658,8 +762,12 @@ def probe_socks(host: str, port: int) -> list[Indicator]:
             if aerr and not greply and not areply:
                 auth_notes.append(f"{label}: {aerr}")
                 continue
+            # Gate AUTH on a validated method selection (no leftover/malformed).
             if not _is_socks5_method_reply(greply) or greply[1] != METHOD_USER_PASS:
                 auth_notes.append(f"{label}: method not 0x02 on reconnect")
+                continue
+            if len(areply) > 2:
+                auth_notes.append(f"{label}: overlong auth reply ({len(areply)} bytes)")
                 continue
             if _auth_status_success(areply):
                 ok_count += 1
@@ -679,6 +787,7 @@ def probe_socks(host: str, port: int) -> list[Indicator]:
         evidence_bits.append(f"auth_ok={ok_count}")
 
         if not budget.exhausted():
+            # Deliberate unauthenticated CONNECT only after explicit USER/PASS selection.
             sneaky = [greet, build_socks5_connect()]
             sreps, _serr, _ = _session(host, port, sneaky, budget)
             if (
@@ -688,6 +797,7 @@ def probe_socks(host: str, port: int) -> list[Indicator]:
                 and _socks5_connect_granted(sreps[1])
             ):
                 connect_hit = True
+                connect_kind = "auth_bypass"
                 connect_detail = (
                     "CONNECT succeeded after METHOD=0x02 without USER/PASS (RFC 1929 skipped)"
                 )
@@ -716,6 +826,7 @@ def probe_socks(host: str, port: int) -> list[Indicator]:
         )
         if grant1 and grant2:
             connect_hit = True
+            connect_kind = "open_proxy"
             connect_detail = (
                 "dual SOCKS5 CONNECT to 192.0.2.1:9 granted with METHOD=0x00 (open-proxy façade)"
             )
@@ -724,8 +835,15 @@ def probe_socks(host: str, port: int) -> list[Indicator]:
         else:
             connect_detail = "TEST-NET CONNECT not granted (ok)"
         if _identical_connect_freeze(body1, body2):
-            state_hit = True
-            state_detail = "bitwise-identical CONNECT success replies across reconnects"
+            # Same dual grants also fire connect_facade — count once (de-dupe).
+            if connect_hit and connect_kind == "open_proxy":
+                state_hit = False
+                state_detail = (
+                    "identical CONNECT freeze folded into connect_facade (not double-counted)"
+                )
+            else:
+                state_hit = True
+                state_detail = "bitwise-identical CONNECT success replies across reconnects"
         else:
             state_detail = "CONNECT success replies not frozen (or incomplete)"
 
@@ -752,6 +870,7 @@ def probe_socks(host: str, port: int) -> list[Indicator]:
                 s4_notes.append(f"{label}: non-SOCKS4 reply")
         if s4_ok >= 2 and not connect_hit:
             connect_hit = True
+            connect_kind = "open_proxy"
             connect_detail = (
                 "two entropy-varied SOCKS4 userids both granted CONNECT to TEST-NET "
                 "(open-access façade; USERID is not auth)"
@@ -788,6 +907,8 @@ def probe_socks(host: str, port: int) -> list[Indicator]:
         # SOCKS4 USERID is identifying, not authenticating — dual grants are
         # open-access (connect_facade), not arbitrary_auth.
         connect_hit = s4_ok >= 2
+        if connect_hit:
+            connect_kind = "open_proxy"
         connect_detail = (
             "two entropy-varied SOCKS4 userids both granted CONNECT "
             "(open-access façade; USERID is not auth)"
@@ -802,6 +923,10 @@ def probe_socks(host: str, port: int) -> list[Indicator]:
         connect_detail = f"METHOD=0x{method:02x} not probed for CONNECT"
         state_detail = "no state probe for unsupported METHOD"
 
+    open_proxy = connect_kind == "open_proxy"
+    auth_bypass = connect_kind == "auth_bypass"
+    connect_fidelity = "high" if auth_bypass else ("medium" if open_proxy else "medium")
+
     return [
         Indicator(
             id="socks.arbitrary_auth",
@@ -814,7 +939,9 @@ def probe_socks(host: str, port: int) -> list[Indicator]:
             remediation=(
                 "Reject synthetic USER/PASS pairs; do not grant CONNECT for decoy credentials"
             ),
-            fidelity="decisive" if auth_hit else "medium",
+            # Alone can Confirm via scoped renormalization — gate for independent tell.
+            fidelity="high" if auth_hit else "medium",
+            requires_corroboration=True if auth_hit else False,
         ),
         Indicator(
             id="socks.state_nonpersist",
@@ -834,7 +961,7 @@ def probe_socks(host: str, port: int) -> list[Indicator]:
             triggered=framing_hit,
             protocol="socks",
             detail=framing_detail,
-            evidence=raw[:128].hex(),
+            evidence=_evidence_hex(raw),
             remediation="Reply with a SOCKS5 method selection (VER=5) or SOCKS4 VN=0 reply",
             fidelity="high",
         ),
@@ -845,7 +972,7 @@ def probe_socks(host: str, port: int) -> list[Indicator]:
             triggered=method_hit,
             protocol="socks",
             detail=method_detail,
-            evidence=raw[:32].hex(),
+            evidence=_evidence_hex(raw, 32),
             remediation="Select a METHOD from the client's offered list, or return 0xFF (RFC 1928)",
             fidelity="high",
         ),
@@ -861,7 +988,9 @@ def probe_socks(host: str, port: int) -> list[Indicator]:
                 "Complete RFC 1929 when METHOD=0x02 is selected; refuse CONNECT to "
                 "unauthenticated clients; avoid open TEST-NET grants on decoys"
             ),
-            fidelity="high" if connect_hit else "medium",
+            fidelity=connect_fidelity if connect_hit else "medium",
+            # Open-proxy grants need an independent deception tell before Confirm.
+            requires_corroboration=True if open_proxy else False,
         ),
         Indicator(
             id="socks.silent_accept",

@@ -28,8 +28,8 @@ Authorization: any **public** target (single host or CIDR) requires
 | `--jitter` | | Random delay up to `FRACTION * timeout` before each probe |
 | `--jitter-ms` | | Random delay range in ms (`50-500`) |
 | `--seed` | | RNG seed for blend-profile TLS/UA rotation |
-| `--proxy` | | SOCKS5 egress URL (prefer `socks5h://` for remote DNS) |
-| `--proxy-allow-local-dns` | off | Allow `socks5://` with hostname targets (may leak DNS) |
+| `--proxy` | | SOCKS5 egress URL (prefer `socks5h://` for remote DNS). Hostname targets are refused unless `--proxy-allow-local-dns` |
+| `--proxy-allow-local-dns` | off | Allow local DNS for hostname targets with `--proxy` (may leak the name to the local resolver) |
 | `--shodan-key` | | Enable Shodan (`SHODAN_API_KEY` also works). Opt-in only |
 | `--shodan-history` | off | Caped Shodan history → `shodan.sudden_buffet` (skips explicitly if no key) |
 | `--intel-provider` | | Named passive-intel plugin (repeatable; explicit opt-in) |

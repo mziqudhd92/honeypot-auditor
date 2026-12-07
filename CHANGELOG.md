@@ -15,6 +15,13 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
   reset from closed port; require dual-silent probes for `silent_accept`; share a
   per-probe deadline (+ larger socks job budget); refresh `uv.lock` for 1.2.0;
   clarify `--output-nmap-exclude` limits in `docs/CLI.md`.
+- Red-team SOCKS / audit hardening: exclude SOCKS from Nmap `-sV` (tunnel risk);
+  authorize every dual-stack address before probing; per-audit
+  `safe_mode`/proxy via `contextvars`; absolute SOCKS I/O deadline +
+  `socks:<port>` job timeout; refuse hostname+proxy without
+  `--proxy-allow-local-dns`; gate open-proxy / dual USER/PASS before Confirmed;
+  de-dupe CONNECT freeze vs `connect_facade`; transport/budget ≠ framing;
+  fold same-banner stock into framing; redact evidence before hex encoding.
 
 ## [1.2.0] - 2026-12-07
 

@@ -19,7 +19,7 @@ from honeypot_auditor.config import (
 )
 from honeypot_auditor.models import AuditReport
 from honeypot_auditor.reporters.json_export import export_nmap_exclude
-from honeypot_auditor.settings import ProbeProfile, settings
+from honeypot_auditor.settings import ProbeProfile, bind_audit_settings, settings
 
 
 @dataclass
@@ -82,6 +82,8 @@ class Auditor:
             safe_mode=self.safe_mode,
             profile=self.profile.value,
             format=self.output_format,
+            proxy=self.proxy,
+            proxy_allow_local_dns=False,
         )
 
     async def run_async(self) -> AuditReport:
@@ -94,14 +96,19 @@ class Auditor:
         extra = _flatten_extra_ports(self.extra_ports)
         ports = probe_port_map(self.preset, parse_port_overrides(self.port_overrides), extra)
         args = self._args_namespace()
-        report = await _audit_host(
-            ip,
-            args,
-            ports,
-            include_shodan=True,
-            capabilities=caps.as_dict(),
-            capability_warnings=caps.warnings,
-        )
+        with bind_audit_settings(
+            safe_mode=self.safe_mode,
+            proxy_url=self.proxy,
+            proxy_allow_local_dns=False,
+        ):
+            report = await _audit_host(
+                ip,
+                args,
+                ports,
+                include_shodan=True,
+                capabilities=caps.as_dict(),
+                capability_warnings=caps.warnings,
+            )
         if self.output:
             from honeypot_auditor.cli import _export_report
 

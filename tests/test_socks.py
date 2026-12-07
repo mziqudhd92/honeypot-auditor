@@ -186,7 +186,8 @@ def test_socks5_userpass_arbitrary_auth(mock_sess):
         inds = socks.probe_socks("127.0.0.1", 1080)
     by_id = {i.id: i for i in inds}
     assert by_id["socks.arbitrary_auth"].triggered
-    assert by_id["socks.arbitrary_auth"].fidelity == "decisive"
+    assert by_id["socks.arbitrary_auth"].fidelity == "high"
+    assert by_id["socks.arbitrary_auth"].requires_corroboration is True
     # Fixed STATUS=0 must not inflate state_nonpersist.
     assert not by_id["socks.state_nonpersist"].triggered
 
@@ -210,6 +211,8 @@ def test_socks5_connect_without_auth_facade(mock_sess):
         inds = socks.probe_socks("127.0.0.1", 1080)
     by_id = {i.id: i for i in inds}
     assert by_id["socks.connect_facade"].triggered
+    assert by_id["socks.connect_facade"].requires_corroboration is False  # auth-bypass
+    assert by_id["socks.connect_facade"].fidelity == "high"
     assert not by_id["socks.arbitrary_auth"].triggered
 
 
@@ -232,7 +235,10 @@ def test_socks5_noauth_dual_connect_facade(mock_sess):
         inds = socks.probe_socks("127.0.0.1", 1080)
     by_id = {i.id: i for i in inds}
     assert by_id["socks.connect_facade"].triggered
-    assert by_id["socks.state_nonpersist"].triggered  # identical full CONNECT grants
+    assert by_id["socks.connect_facade"].requires_corroboration is True  # open-proxy
+    assert by_id["socks.connect_facade"].fidelity == "medium"
+    # Identical CONNECT freeze folded into connect_facade (no Confirmed from de-dupe).
+    assert not by_id["socks.state_nonpersist"].triggered
     assert not by_id["socks.arbitrary_auth"].triggered
 
 
@@ -278,6 +284,7 @@ def test_socks4_dual_userid_is_connect_facade_not_auth(mock_sess):
         inds = socks.probe_socks("127.0.0.1", 1080)
     by_id = {i.id: i for i in inds}
     assert by_id["socks.connect_facade"].triggered
+    assert by_id["socks.connect_facade"].requires_corroboration is True
     assert not by_id["socks.arbitrary_auth"].triggered
     assert not by_id["socks.state_nonpersist"].triggered
 
@@ -297,14 +304,35 @@ def test_socks_safe_mode_framing_only(mock_sess):
 
 
 @patch.object(socks, "_socks_session")
-def test_socks_stock_lure_gated(mock_sess):
+def test_socks_stock_lure_folded_into_framing(mock_sess):
+    """Same-banner framing+stock must not self-corroborate."""
     mock_sess.return_value = _ok([b"not-socks dionaea"])
     with patch.object(socks, "is_safe_mode", return_value=False):
         inds = socks.probe_socks("127.0.0.1", 1080)
     by_id = {i.id: i for i in inds}
     assert by_id["socks.framing"].triggered
-    assert by_id["socks.stock_payload"].triggered
-    assert by_id["socks.stock_payload"].requires_corroboration is True
+    assert "dionaea" in by_id["socks.framing"].detail
+    assert not by_id["socks.stock_payload"].triggered
+    assert "folded" in by_id["socks.stock_payload"].detail
+
+
+@patch.object(socks, "_socks_session")
+def test_socks_transport_error_is_not_framing(mock_sess):
+    """Proxy deny / reset with zero bytes must not score high-fidelity framing."""
+    mock_sess.return_value = ([], "budget exhausted", True)
+    with patch.object(socks, "is_safe_mode", return_value=False):
+        inds = socks.probe_socks("127.0.0.1", 1080)
+    by_id = {i.id: i for i in inds}
+    assert not by_id["socks.framing"].triggered
+    assert not by_id["socks.silent_accept"].triggered
+
+
+def test_evidence_hex_redacts_before_encoding():
+    raw = b"AKIAIOSFODNN7EXAMPLE not-socks"
+    hexed = socks._evidence_hex(raw)
+    decoded = bytes.fromhex(hexed).decode("latin-1", "replace")
+    assert "AKIAIOSFODNN7EXAMPLE" not in decoded
+    assert "REDACTED" in decoded
 
 
 @patch.object(socks, "_socks_session")
@@ -370,8 +398,17 @@ def test_socks4_only_recovers_from_silent_socks5(mock_sess):
 
 def test_recv_socks_frame_reassembles_method_reply():
     sock = MagicMock()
-    sock.recv.side_effect = [b"\x05", b"\x00"]
+    # method bytes + empty drain (no leftover)
+    sock.recv.side_effect = [b"\x05", b"\x00", b""]
     assert socks._recv_socks_frame(sock, "method") == b"\x05\x00"
+
+
+def test_recv_socks_frame_rejects_overlong_method_as_non_exact():
+    sock = MagicMock()
+    sock.recv.side_effect = [b"\x05", b"\x00", b"\xff\xff"]
+    frame = socks._recv_socks_frame(sock, "method")
+    assert frame == b"\x05\x00\xff\xff"
+    assert not socks._is_socks5_method_reply(frame)
 
 
 def test_recv_socks_frame_reassembles_connect_ipv4():

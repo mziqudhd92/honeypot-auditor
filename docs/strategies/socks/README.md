@@ -60,13 +60,13 @@ SOCKS5 greeting (methods 0x00, 0x02) ──► framing / silent_accept / method_
 
 | ID | Category | Fidelity | Corroboration | Trigger |
 |----|----------|----------|---------------|---------|
-| `socks.arbitrary_auth` | arbitrary_auth | **decisive** when hit | no | Dual entropy SOCKS5 USER/PASS both STATUS=0. |
-| `socks.state_nonpersist` | state_nonpersist | high when hit | no | Identical **full** SOCKS5 CONNECT success replies across reconnects. Fixed STATUS/CD codes alone stay clean. |
-| `socks.framing` | static_signature | high | no | Greeting reply is neither a 2-byte SOCKS5 method selection nor SOCKS4 VN=0 reply. |
+| `socks.arbitrary_auth` | arbitrary_auth | high when hit | **yes** (gated) | Dual entropy SOCKS5 USER/PASS both STATUS=0. Alone cannot Confirm. |
+| `socks.state_nonpersist` | state_nonpersist | high when hit | no | Identical **full** SOCKS5 CONNECT success replies across reconnects. Folded into `connect_facade` when the same dual open-proxy grants already fired. Fixed STATUS/CD codes alone stay clean. |
+| `socks.framing` | static_signature | high | no | Greeting reply is neither a 2-byte SOCKS5 method selection nor SOCKS4 VN=0 reply. Requires observed bytes (transport/budget ≠ framing). Same-banner stock lures are folded into the detail. |
 | `socks.method_facade` | static_signature | high | no | Selected METHOD was not in the client's offered list (and is not 0xFF). |
-| `socks.connect_facade` | static_signature | high when hit | no | CONNECT granted without completing advertised USER/PASS, dual no-auth TEST-NET grants, or dual SOCKS4 USERID grants (open-access; USERID ≠ auth). |
+| `socks.connect_facade` | static_signature | high (auth-bypass) / medium (open-proxy) | **yes** for open-proxy | Auth-bypass: CONNECT after METHOD=0x02 without USER/PASS. Open-proxy: dual no-auth TEST-NET grants or dual SOCKS4 USERID grants (gated; USERID ≠ auth). |
 | `socks.silent_accept` | static_signature | high | no | TCP accept; SOCKS5 greeting **and** SOCKS4 CONNECT both sent; no bytes from either. |
-| `socks.stock_payload` | static_signature | medium | **yes** (gated) | Reply bytes match stock lure tokens (`honeypot`, `dionaea`, `socks honeypot`, …). |
+| `socks.stock_payload` | static_signature | medium | **yes** (gated) | Reply bytes match stock lure tokens on a *valid* SOCKS face. Same-banner framing+stock is folded into `socks.framing` (no self-corroboration). |
 
 ## Safe mode
 
@@ -76,15 +76,18 @@ probes.
 
 ## FP notes
 
-- **Real open SOCKS proxies** — dual no-auth CONNECT grants to TEST-NET can fire
-  `socks.connect_facade`. Treat as an open-proxy / decoy signal in authorized
-  audits, not proof of malice alone.
+- **Real open SOCKS proxies** — dual no-auth CONNECT grants to TEST-NET fire
+  gated `socks.connect_facade` (needs an independent deception tell before
+  Confirmed). Identical CONNECT freezes are not double-counted under
+  `state_nonpersist`.
 - **SOCKS4 source-policy proxies** — dual USERID grants are open-access
-  (`connect_facade`), not `arbitrary_auth`.
+  (`connect_facade`, gated), not `arbitrary_auth`.
 - **METHOD=0xFF** — honest rejection of all methods is clean (including identical
   0xFF across offers).
 - **Filtered port** — connect refused / timeout → suite skip. Post-accept reset
   on SOCKS5 still attempts SOCKS4 recovery outside safe-mode.
+- **Nmap `-sV`** — SOCKS ports are excluded from stock version detection (tunnel
+  risk); the native engine covers that face.
 
 ## Spec references
 

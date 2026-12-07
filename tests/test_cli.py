@@ -302,6 +302,9 @@ def test_job_timeout_deep_has_dedicated_budget():
     settings.deep_timeout_seconds = 90.0
     assert _job_timeout_seconds("ssh:22") == 12.0
     assert _job_timeout_seconds("deep") >= 90.0
+    # Jobs are named proto:port — socks budget must key on protocol prefix.
+    assert _job_timeout_seconds("socks:1080") == _job_timeout_seconds("socks")
+    assert _job_timeout_seconds("socks:1080") >= 22.0
 
 
 def test_format_job_error_timeout_and_generic():
