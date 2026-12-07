@@ -50,6 +50,7 @@ docs/tcp/                     # this transport index (+ move stubs)
 | SIP | 5060 | 5060 | [strategies/sip](../strategies/sip/) | all three (UDP→TCP) |
 | PPTP | 1723 | 11723 | [strategies/pptp](../strategies/pptp/) | all three |
 | DNS | 53 | 15353 | [strategies/dns](../strategies/dns/) | all three (UDP + TCP length-prefix) |
+| SOCKS4/5 | 1080 | 11080 | [strategies/socks](../strategies/socks/) | all three |
 
 Lab aliases come from the `docker-research` / `both` presets in
 `config/ports.py`.

@@ -8,6 +8,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Added
 
+- **SOCKS4/SOCKS5** on TCP/1080 (lab 11080): greeting framing, method façade,
+  dual USER/PASS or SOCKS4 userid grants (`socks.arbitrary_auth`), CONNECT
+  auth-bypass / open TEST-NET façade, success-only frozen replies, silent
+  accept (after SOCKS5+SOCKS4 probes), gated stock lures. Never tunnels
+  payload; CONNECT only to `192.0.2.1:9`. See `docs/strategies/socks/`.
 - **DNS-over-TCP** on port 53 (lab 15353): length-prefix framing
   (`dns.tcp_framing`), synthetic AXFR for `.invalid` (`dns.tcp_axfr`),
   TC=1 / incoherent large payloads (`dns.tcp_large`), and EDNS DO / DNSSEC

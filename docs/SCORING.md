@@ -127,6 +127,21 @@ control-message semantics over stock hostname/vendor IOCs alone — see
 
 Full indicator list, ports, safe-mode, and non-destructive policy: [`strategies/pptp/`](strategies/pptp/).
 
+### SOCKS4/5 (basic probe)
+
+SOCKS uses **all three** basic strategies (TCP/1080). Prefer method/auth/CONNECT
+façades over banner IOCs alone — see [`strategies/socks/`](strategies/socks/).
+
+| ID | Category | Notes |
+|----|----------|-------|
+| `socks.arbitrary_auth` | arbitrary_auth | Decisive when hit; dual USER/PASS or SOCKS4 userids granted |
+| `socks.state_nonpersist` | state_nonpersist | Identical **success** auth/CONNECT/SOCKS4 grant blobs only (rejects stay clean) |
+| `socks.framing` / `socks.method_facade` / `socks.connect_facade` | static_signature | Greeting · METHOD not offered · auth-bypass / open TEST-NET |
+| `socks.silent_accept` | static_signature | TCP accept with no SOCKS bytes after SOCKS5+SOCKS4 probes |
+| `socks.stock_payload` | static_signature | Corroboration-gated lure tokens |
+
+Full strategy narrative and non-destructive policy: [`strategies/socks/`](strategies/socks/).
+
 ### DNS RFC non-compliance (basic probe)
 
 DNS uses **all three** basic strategies (UDP/53 + TCP/53). Prefer RFC facade /

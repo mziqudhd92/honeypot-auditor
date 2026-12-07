@@ -111,7 +111,7 @@
             "name": "Which protocols does honeypot-auditor support?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Thirty-four protocol engines: SSH, Telnet, FTP, SMTP, POP3, IMAP, HTTP, SMB, SIP, VNC, Redis, MySQL, Postgres, Git, RDP, HTTP proxy, MSSQL, MongoDB, MQTT, SNMP, DNS, NTP, TFTP, SSDP/UPnP, PPTP, DHCP, NetBIOS, Syslog, Modbus TCP, Elasticsearch, Kubernetes API, Docker Engine API, IPP/CUPS, and Memcached. Each uses 1–3 basic detection strategies in the current release (88 active strategy slots, 275 scored indicators). By default both IANA and lab ports are checked (SSH 22 and 2222, HTTP 80 and 8081, IMAP 143 and 1143, MQTT 1883 and 11883, SNMP UDP 161 and 1161, DNS UDP+TCP 53 and 15353, NTP UDP 123 and 1123, TFTP UDP 69 and 1069, SSDP UDP 1900 and 11900, PPTP TCP 1723 and 11723, Redis 6379, Elasticsearch 9200 and 19200, Docker 2375 and 12375, IPP 631 and 1631, Kubernetes 6443 and 16443, Memcached 11211 and 21211, and so on). Ports 993/1993 are IMAPS, 8883/18883 are MQTTS (implicit TLS); STARTTLS on 143 is out of scope. SNMP, NTP, TFTP, and SSDP speak UDP; DNS speaks UDP+TCP with RFC non-compliance tells. DNS, NTP, Elasticsearch, IPP/CUPS, Memcached, HTTP, SIP, PPTP, Git, and HTTP proxy each use all three basic strategies (arbitrary_auth + state_nonpersist + static_signature). Docker Engine API and Kubernetes API score protocol non-compliance under static_signature. Redis speaks RESP with dual AUTH, key-persist / DBSIZE / EX TTL state checks, MULTI/EXEC stubs, and split command-facade indicators. SSDP adds corroboration-gated MAN and HOST façades under static_signature. SSH/Telnet/FTP and MySQL/MSSQL/MongoDB include expanded shell and DB tells without changing strategy-slot counts. -p/--port selects only those ports (nmap-style). --deep adds six cross-protocol behavioral axes on top of the basic strategies."
+              "text": "Thirty-five protocol engines: SSH, Telnet, FTP, SMTP, POP3, IMAP, HTTP, SMB, SIP, VNC, Redis, MySQL, Postgres, Git, RDP, HTTP proxy, MSSQL, MongoDB, MQTT, SNMP, DNS, NTP, TFTP, SSDP/UPnP, PPTP, DHCP, NetBIOS, Syslog, Modbus TCP, SOCKS4/5, Elasticsearch, Kubernetes API, Docker Engine API, IPP/CUPS, and Memcached. Each uses 1–3 basic detection strategies in the current release (91 active strategy slots, 282 scored indicators). By default both IANA and lab ports are checked (SSH 22 and 2222, HTTP 80 and 8081, IMAP 143 and 1143, MQTT 1883 and 11883, SNMP UDP 161 and 1161, DNS UDP+TCP 53 and 15353, NTP UDP 123 and 1123, TFTP UDP 69 and 1069, SSDP UDP 1900 and 11900, PPTP TCP 1723 and 11723, Redis 6379, Elasticsearch 9200 and 19200, Docker 2375 and 12375, IPP 631 and 1631, Kubernetes 6443 and 16443, Memcached 11211 and 21211, SOCKS 1080 and 11080, and so on). Ports 993/1993 are IMAPS, 8883/18883 are MQTTS (implicit TLS); STARTTLS on 143 is out of scope. SNMP, NTP, TFTP, and SSDP speak UDP; DNS speaks UDP+TCP with RFC non-compliance tells. DNS, NTP, Elasticsearch, IPP/CUPS, Memcached, HTTP, SIP, PPTP, Git, and HTTP proxy each use all three basic strategies (arbitrary_auth + state_nonpersist + static_signature). Docker Engine API and Kubernetes API score protocol non-compliance under static_signature. Redis speaks RESP with dual AUTH, key-persist / DBSIZE / EX TTL state checks, MULTI/EXEC stubs, and split command-facade indicators. SSDP adds corroboration-gated MAN and HOST façades under static_signature. SSH/Telnet/FTP and MySQL/MSSQL/MongoDB include expanded shell and DB tells without changing strategy-slot counts. -p/--port selects only those ports (nmap-style). --deep adds six cross-protocol behavioral axes on top of the basic strategies."
             }
           },
           {
@@ -224,7 +224,7 @@
           <strong>non-destructive</strong> probes across the usual decoy faces.
           Outputs a weighted <strong>Honeyscore (0–100%)</strong>, Rich console table, and JSON report.
         </p>
-        <pre class="code">[ BASIC ]  passive intel · Nmap NSE · 34 protocol engines · up to 3 strategies each
+        <pre class="code">[ BASIC ]  passive intel · Nmap NSE · 35 protocol engines · up to 3 strategies each
 [ DEEP  ]  +6 cross-protocol behavioral axes (shell · OS · stack · FSM · co-tenancy · temporal)
            (flag: --deep · more intrusive · same authorization rules)</pre>
         <p class="quote">“elite? nah. just consistent timeouts and an honest --confirm-authorized.”</p>
@@ -450,7 +450,7 @@ honeypot-auditor --target HOST -p 22 --confirm-authorized --deep</pre>
           probe strategies (arbitrary auth · state non-persistence · static signature). The
           <strong>Strategies</strong> column is how many of those three axes are active
           (<strong>88</strong> slots total). <strong>Indicators</strong> is the number of
-          scored tells in that engine (<strong>275</strong> total) — not passive intel or
+          scored tells in that engine (<strong>282</strong> total) — not passive intel or
           co-tenancy.
         </p>
         <p>
@@ -509,6 +509,7 @@ honeypot-auditor --target HOST -p 22 --confirm-authorized --deep</pre>
               <tr><td>NetBIOS</td><td>UDP+TCP</td><td>137,139 · 1139</td><td>3</td><td>5</td></tr>
               <tr><td>Syslog</td><td>UDP+TCP</td><td>514 · 10514</td><td>1</td><td>2</td></tr>
               <tr><td>Modbus TCP</td><td>TCP</td><td>502 · 1502</td><td>2</td><td>5</td></tr>
+              <tr><td>SOCKS4/5</td><td>TCP</td><td>1080 · 11080</td><td>3</td><td>7</td></tr>
             </tbody>
           </table>
         </div>
@@ -548,6 +549,14 @@ honeypot-auditor --target HOST -p 22 --confirm-authorized --deep</pre>
           TCP length framing, synthetic AXFR façade, TC=1 / incoherent large TCP payloads,
           and EDNS DO / DNSSEC mishandling). Never IXFR/ANY floods, real-zone dumps, or updates.
           Guide: <a class="term-doc" href="strategies/dns/"><code>docs/strategies/dns/</code></a>.
+        </p>
+        <p>
+          SOCKS speaks SOCKS5 (RFC 1928/1929) and SOCKS4 on TCP/1080 (lab <code>11080</code>)
+          with <strong>all three</strong> basic strategies: dual USER/PASS or SOCKS4 userid
+          grants, frozen method/auth/CONNECT replies, greeting/method/CONNECT façades,
+          silent accept, and gated stock lures. CONNECT probes target <code>192.0.2.1:9</code>
+          only — never tunnels payload.
+          Guide: <a class="term-doc" href="strategies/socks/"><code>docs/strategies/socks/</code></a>.
         </p>
         <p>
           NTP speaks UDP/123 (lab <code>1123</code>) and scores RFC 5905 non-compliance via

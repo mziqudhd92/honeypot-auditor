@@ -12,7 +12,7 @@ matchers, and tests.
 | **state_nonpersist** | Session or object state that a real daemon would keep |
 | **static_signature** | Framing, facade, stock lure, and conformance tells |
 
-**34** protocol folders · **88** active axis slots · **275** scored indicators.
+**35** protocol folders · **91** active axis slots · **282** scored indicators.
 Host-level axes (Shodan / co-tenancy) are not per-protocol.
 
 Source of truth for axes: `PROTOCOL_STRATEGIES` in
@@ -56,6 +56,7 @@ Source of truth for axes: `PROTOCOL_STRATEGIES` in
 | NetBIOS | UDP+TCP | 3 | 5 | [`netbios/`](netbios/) | [`netbios.py`](../../src/honeypot_auditor/probes/udp/netbios.py) |
 | Syslog | UDP+TCP | 1 | 2 | [`syslog/`](syslog/) | [`syslog.py`](../../src/honeypot_auditor/probes/udp/syslog.py) |
 | Modbus TCP | TCP | 2 | 5 | [`modbus/`](modbus/) | [`modbus.py`](../../src/honeypot_auditor/probes/modbus.py) |
+| SOCKS4/5 | TCP | 3 | 7 | [`socks/`](socks/) | [`socks.py`](../../src/honeypot_auditor/probes/socks.py) |
 
 ## Review checklist (per protocol)
 

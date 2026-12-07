@@ -1,6 +1,6 @@
 # Probe strategies
 
-**34** protocol engines (**25 TCP** + **6 UDP-only** + **3 UDP+TCP** dual-channel;
+**35** protocol engines (**26 TCP** + **6 UDP-only** + **3 UDP+TCP** dual-channel;
 SIP is UDP-first with TCP fallback). Each uses up to **3** basic probe strategies:
 
 | Strategy | Role |
@@ -30,8 +30,8 @@ That tree is the canonical place to audit and review strategies by protocol.
 | Scoring / fidelity | [`docs/SCORING.md`](SCORING.md) |
 | Axis catalog (code) | `PROTOCOL_STRATEGIES` in `src/honeypot_auditor/config/scoring.py` |
 
-README **Strategies** = active axes (up to 3; **88** slots). **Indicators** =
-scored tells (**275** total).
+README **Strategies** = active axes (up to 3; **91** slots). **Indicators** =
+scored tells (**282** total).
 
 ## `-p` extras
 
@@ -41,8 +41,8 @@ scored tells (**275** total).
 `53`/`15353` → DNS (UDP), `123`/`1123` → NTP (UDP), `69`/`1069` → TFTP (UDP),
 `1900`/`11900` → SSDP (UDP), `9200`/`19200` → Elasticsearch,
 `2375`/`12375` → Docker, `6443`/`16443` → Kubernetes API, `631`/`1631` → IPP,
-`11211`/`21211` → Memcached, `1723`/`11723` → PPTP, `5061` → SIP,
-`5000`/`5901` → VNC. Unknown numbers are probed as SSH.
+`11211`/`21211` → Memcached, `1723`/`11723` → PPTP, `1080`/`11080` → SOCKS,
+`5061` → SIP, `5000`/`5901` → VNC. Unknown numbers are probed as SSH.
 
 Default preset (`--preset both`) probes IANA well-known ports **and** common
 lab/docker aliases. Override with `-p` / `--ports`. Closed faces are skipped,

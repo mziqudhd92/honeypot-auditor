@@ -28,6 +28,8 @@ PORT_FAMILY: dict[int, str] = {
     8080: "web",
     8443: "web",
     9200: "elasticsearch",
+    1080: "socks",
+    11080: "socks",
     27017: "mongo",
 }
 
@@ -52,5 +54,6 @@ LEGACY_DB_ICS_FAMILIES = frozenset(
         "vnc",
         "elasticsearch",
         "dns",
+        "socks",
     }
 )

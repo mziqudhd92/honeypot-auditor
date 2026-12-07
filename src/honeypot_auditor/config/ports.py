@@ -41,6 +41,7 @@ PORT_PRESET_IANA: dict[str, int] = {
     "netbios": 137,
     "syslog": 514,
     "modbus": 502,
+    "socks": 1080,
 }
 
 PORT_PRESET_DOCKER_RESEARCH: dict[str, int] = {
@@ -78,6 +79,7 @@ PORT_PRESET_DOCKER_RESEARCH: dict[str, int] = {
     "netbios": 1139,  # lab NetBIOS session service (TCP), pairs with NBNS IANA 137
     "syslog": 10514,  # lab Syslog (UDP), pairs with IANA 514
     "modbus": 1502,  # lab Modbus TCP, pairs with IANA 502
+    "socks": 11080,  # lab SOCKS4/5, pairs with IANA 1080
 }
 
 PORT_PRESETS: dict[str, dict[str, int]] = {
@@ -105,6 +107,8 @@ _EXTRA_PORT_PROTOCOLS: dict[int, str] = {
     18883: "mqtt",  # lab MQTTS (implicit TLS), pairs with cleartext lab 11883
     10161: "snmp",  # alternate lab SNMP (UDP), pairs with cleartext lab 1161
     15353: "dns",  # lab DNS (UDP), pairs with IANA 53
+    1080: "socks",
+    11080: "socks",  # lab SOCKS4/5, pairs with IANA 1080
     9200: "elasticsearch",
     19200: "elasticsearch",  # lab Elasticsearch HTTP API
     2375: "docker",

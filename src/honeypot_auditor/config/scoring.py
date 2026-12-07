@@ -365,6 +365,20 @@ PROTOCOL_STRATEGIES: dict[str, dict[str, str]] = {
             "quantity served"
         ),
     },
+    "socks": {
+        "arbitrary_auth": (
+            "two entropy-varied SOCKS5 USER/PASS pairs both STATUS=0 · "
+            "two SOCKS4 userids both granted CONNECT"
+        ),
+        "state_nonpersist": (
+            "bitwise-identical method/auth/CONNECT replies across reconnects "
+            "with distinct client identity"
+        ),
+        "static_signature": (
+            "greeting framing · METHOD not in offered list · CONNECT without "
+            "advertised auth · silent TCP accept · stock lure tokens"
+        ),
+    },
 }
 
 DEEP_WEIGHTS: dict[str, float] = {

@@ -10,7 +10,7 @@ Each service lives in its own module so reviewers can read one playbook at a tim
     probes/pop3.py      probes/imap.py       probes/mqtt.py
     probes/snmp.py      probes/elasticsearch.py
     probes/docker.py    probes/ipp.py       probes/memcached.py
-    probes/kubernetes.py probes/pptp.py
+    probes/kubernetes.py probes/pptp.py     probes/socks.py
 
 Every protocol uses the same three strategies: arbitrary auth, state non-persistence,
 static signature (see ``PROTOCOL_STRATEGIES`` in config).
@@ -48,6 +48,7 @@ from honeypot_auditor.probes.sip import probe_sip
 from honeypot_auditor.probes.smb import probe_smb
 from honeypot_auditor.probes.smtp import probe_smtp
 from honeypot_auditor.probes.snmp import probe_snmp
+from honeypot_auditor.probes.socks import probe_socks
 from honeypot_auditor.probes.ssh import probe_ssh
 from honeypot_auditor.probes.telnet import probe_telnet
 from honeypot_auditor.probes.vnc import probe_vnc
@@ -82,6 +83,7 @@ PROBE_BY_PROTOCOL: dict[str, ProbeFn] = {
     "memcached": probe_memcached,
     "kubernetes": probe_kubernetes,
     "pptp": probe_pptp,
+    "socks": probe_socks,
 }
 
 try:
@@ -131,6 +133,7 @@ __all__ = [
     "probe_smb",
     "probe_smtp",
     "probe_snmp",
+    "probe_socks",
     "probe_ssh",
     "probe_telnet",
     "probe_vnc",

@@ -73,7 +73,7 @@ Quickstart Tutorials: [AWS Spot honeypot lab](docs/tutorials/aws-spot-honeypot-l
 ```
 
 ```
-  [ BASIC ]  passive intel · Nmap NSE · 34 protocol engines (TCP + UDP) · up to 3 strategies each
+  [ BASIC ]  passive intel · Nmap NSE · 35 protocol engines (TCP + UDP) · up to 3 strategies each
   [ DEEP  ]  shell semantics · OS coherence · HASSH · TCP stack · FSM fuzz
              · co-tenancy buffet detect · latency · latency-under-load · egress bait
              (flag: --deep · more intrusive · same authorization rules)
@@ -236,8 +236,8 @@ score/scoped formulas, fidelity, and the per-protocol matrix. See [`docs/SCORING
 ```
 
 The protocol table’s **Strategies** column counts active basic axes per face (up to
-**3**; **88** slots total). **Indicators** is the number of scored tells in that
-engine (**275** total). Shodan and co-tenancy are host-level. Co-tenancy will not
+**3**; **91** slots total). **Indicators** is the number of scored tells in that
+engine (**282** total). Shodan and co-tenancy are host-level. Co-tenancy will not
 fire alone on multi-lure research stacks.
 
 ---
@@ -321,11 +321,12 @@ fire alone on multi-lure research stacks.
 | NetBIOS | UDP+TCP | 137,139 · 1139 | 3 | 5 | [NetBIOS](docs/strategies/netbios/) |
 | Syslog | UDP+TCP | 514 · 10514 | 1 | 2 | [Syslog](docs/strategies/syslog/) |
 | Modbus TCP | TCP | 502 · 1502 | 2 | 5 | [MODBUS](docs/strategies/modbus/) |
+| SOCKS4/5 | TCP | 1080 · 11080 | 3 | 7 | [SOCKS](docs/strategies/socks/) |
 
 Implicit-TLS faces reuse their cleartext engines over TLS: **IMAPS** 993 · 1993
 (imap) and **POP3S** 995 · 1995 (pop3, incl. the pre-TLS plaintext-banner tell).
-**DHCP**, **NetBIOS**, **Syslog**, and **Modbus TCP** are new in this release
-(SNMP / DNS / NTP / TFTP / SSDP were already shipped).
+**SOCKS4/5** is new in this release (**DHCP**, **NetBIOS**, **Syslog**, and
+**Modbus TCP** shipped earlier; SNMP / DNS / NTP / TFTP / SSDP before that).
 
 See [`docs/strategies/`](docs/strategies/) for per-protocol strategy guides and
 [`docs/SCORING.md`](docs/SCORING.md) for fidelity / corroboration. Recent

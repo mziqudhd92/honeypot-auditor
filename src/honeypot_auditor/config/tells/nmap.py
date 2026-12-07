@@ -18,6 +18,7 @@ NMAP_PORT_PRIORITY = (
     "httpproxy",
     "mssql",
     "mongodb",
+    "socks",
 )
 
 NMAP_HONEYPOT_TELLS = (
