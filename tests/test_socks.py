@@ -328,10 +328,11 @@ def test_socks_transport_error_is_not_framing(mock_sess):
 
 
 def test_evidence_hex_redacts_before_encoding():
-    raw = b"AKIAIOSFODNN7EXAMPLE not-socks"
+    # Use a canary hostname (not an AWS key shape — detect-secrets scans tests/).
+    raw = b"probe hit canarytokens.com not-socks"
     hexed = socks._evidence_hex(raw)
     decoded = bytes.fromhex(hexed).decode("latin-1", "replace")
-    assert "AKIAIOSFODNN7EXAMPLE" not in decoded
+    assert "canarytokens.com" not in decoded.lower()
     assert "REDACTED" in decoded
 
 
