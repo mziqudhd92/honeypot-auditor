@@ -24,6 +24,9 @@ docs/strategies/
   dns/ ntp/ ssdp/ tftp/ snmp/ dhcp/ netbios/ syslog/
 docs/udp/
   README.md                     # this transport index (+ move stubs)
+
+Note: SNMP dual-transport lives in ``probes/snmp.py`` (not ``probes/udp/``);
+trap faces 162/1162 dispatch inside that engine (RFC 3430).
 ```
 
 ## Strategy guides

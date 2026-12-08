@@ -197,6 +197,7 @@ UHBS (https://github.com/uhbs/uhbs-standard) grades decoy quality for builders. 
 - https://mziqudhd92.github.io/honeypot-auditor/tcp/MSSQL.md
 - https://mziqudhd92.github.io/honeypot-auditor/tcp/MONGODB.md
 - https://mziqudhd92.github.io/honeypot-auditor/SNMP.md
+- https://mziqudhd92.github.io/honeypot-auditor/strategies/snmp/
 - https://mziqudhd92.github.io/honeypot-auditor/udp/DNS.md
 - https://mziqudhd92.github.io/honeypot-auditor/udp/NTP.md
 - https://mziqudhd92.github.io/honeypot-auditor/udp/TFTP.md

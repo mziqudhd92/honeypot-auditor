@@ -21,6 +21,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Changed
 
+- Docs hub sync for SNMP-over-TCP: inventory **36** / **94** / **294** across
+  Pages, scoring, agents/llms briefs, strategy guides, and `docs/sitemap.xml`.
 - Docs hub sync for BGP + Syslog: inventory **36** / **94** / **290** across
   `docs/index.html`, `docs/README.md`, `docs/SCORING.md`, `docs/agents.md`,
   `docs/llms.txt`, `docs/llms-full.txt`, and `docs/sitemap.xml`.
