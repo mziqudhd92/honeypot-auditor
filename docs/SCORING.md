@@ -14,7 +14,7 @@ Basic category weights (from `config.WEIGHTS`):
 
 Deep mode adds (`DEEP_WEIGHTS`): behavior 18%, coherence 15%, stack_fingerprint 12%, proto_conformance 12%, temporal 10%.
 
-**Counts:** basic protocol engines ship **290** scored indicators (**288** in the
+**Counts:** basic protocol engines ship **294** scored indicators (**292** in the
 per-engine table + 2 C2-class HTTP tells; **94** active axes across **36**
 protocols). `--deep` adds **27** `deep.*` IDs — full inventory in
 [`DEEP.md`](DEEP.md). Passive intel / Nmap / corroboration / honeytoken tells are
@@ -73,6 +73,7 @@ Full indicator list and non-destructive policy: [`strategies/mqtt/`](strategies/
 
 SNMP uses **arbitrary_auth** + **static_signature** only (no session/state axis).
 Prefer RFC facade / MIB-stub tells over banner IOCs alone — see [`strategies/snmp/`](strategies/snmp/).
+UDP+TCP on 161 (lab 1161); notification faces 162 / 1162 (RFC 3430).
 
 | ID | Category | Notes |
 |----|----------|-------|
@@ -81,6 +82,8 @@ Prefer RFC facade / MIB-stub tells over banner IOCs alone — see [`strategies/s
 | `snmp.request_id` / `snmp.version_facade` / `snmp.nosuch_success` | static_signature | High fidelity RFC tells |
 | `snmp.getnext_stub` / `snmp.type_facade` / `snmp.oid_echo` | static_signature | GetNext / ASN.1 / OID-name facade |
 | `snmp.ber_framing` / `snmp.stock_sysdescr` | static_signature | Framing + lure banner (weak sysDescr tokens corroboration-gated) |
+| `snmp.tcp_framing` / `snmp.tcp_silent_accept` | static_signature | RFC 3430 TCP GetResponse framing · accept-then-hang |
+| `snmp.trap_get_facade` / `snmp.trap_reply` | static_signature | Notification port answers Get or echoes Trap |
 
 Full strategy narrative, probe flow, and non-destructive policy: [`strategies/snmp/`](strategies/snmp/).
 

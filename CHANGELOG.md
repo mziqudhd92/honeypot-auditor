@@ -8,12 +8,16 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Added
 
+- **SNMP over TCP** (RFC 3430) on agent ports 161/1161/10161 plus notification
+  faces 162/1162: BER-stream framing, silent-accept, trap-port Get façade /
+  Trap echo. Inventory now **36** engines · **94** slots · **294** indicators.
+  See `docs/strategies/snmp/`.
 - **BGP** on TCP/179 (lab 1179): OPEN framing, version façade / stock lure,
   dual OPEN open-peer façade (gated), OPEN freeze de-dupe, malformed-length
   NOTIFICATION stub, silent accept. Never sends UPDATE. See
   `docs/strategies/bgp/`.
 - Syslog strategy guide polish (safe-mode, code map, TCP stub) and registry
-  tests; inventory now **36** engines · **94** slots · **290** indicators.
+  tests.
 
 ### Changed
 

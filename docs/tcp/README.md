@@ -53,6 +53,7 @@ docs/tcp/                     # this transport index (+ move stubs)
 | BGP | 179 | 1179 | [strategies/bgp](../strategies/bgp/) | all three |
 | Modbus TCP | 502 | 1502 | [strategies/modbus](../strategies/modbus/) | state + static |
 | DNS | 53 | 15353 | [strategies/dns](../strategies/dns/) | all three (UDP + TCP length-prefix) |
+| SNMP | 161 / 162 | 1161 / 1162 | [strategies/snmp](../strategies/snmp/) | auth + static (UDP + TCP RFC 3430) |
 | SOCKS4/5 | 1080 | 11080 | [strategies/socks](../strategies/socks/) | all three |
 | Syslog | 514 | 10514 | [strategies/syslog](../strategies/syslog/) | static (UDP + TCP) |
 

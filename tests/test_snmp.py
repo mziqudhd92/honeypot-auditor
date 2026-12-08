@@ -145,8 +145,15 @@ def test_snmp_ber_round_trip():
     assert snmp._sysdescr_text(parsed).startswith("Cisco")
 
 
+def _closed_tcp(*_a, **_k):
+    return b"", "connection refused"
+
+
 def test_snmp_conformant_agent_is_clean():
-    with patch.object(snmp, "udp_transact", side_effect=_conformant_udp):
+    with (
+        patch.object(snmp, "udp_transact", side_effect=_conformant_udp),
+        patch.object(snmp, "_tcp_exchange", side_effect=_closed_tcp),
+    ):
         inds = snmp.probe_snmp("127.0.0.1", 161)
     assert not any(ind.triggered for ind in inds)
     by_id = {ind.id: ind for ind in inds}
@@ -156,11 +163,16 @@ def test_snmp_conformant_agent_is_clean():
     assert not by_id["snmp.type_facade"].triggered
     assert not by_id["snmp.oid_echo"].triggered
     assert not by_id["snmp.response_clone"].triggered
-    assert len(inds) == 10
+    assert by_id["snmp.tcp_framing"].skipped
+    assert by_id["snmp.tcp_silent_accept"].skipped
+    assert len(inds) == 12
 
 
 def test_snmp_honeypot_tells_fire():
-    with patch.object(snmp, "udp_transact", side_effect=_honeypot_udp):
+    with (
+        patch.object(snmp, "udp_transact", side_effect=_honeypot_udp),
+        patch.object(snmp, "_tcp_exchange", side_effect=_closed_tcp),
+    ):
         inds = snmp.probe_snmp("127.0.0.1", 161)
     by_id = {ind.id: ind for ind in inds}
     assert by_id["snmp.arbitrary_community"].triggered
@@ -175,18 +187,26 @@ def test_snmp_honeypot_tells_fire():
 
 
 def test_snmp_ber_framing_on_garbage():
-    with patch.object(snmp, "udp_transact", return_value=(b"not-snmp", "")):
+    with (
+        patch.object(snmp, "udp_transact", return_value=(b"not-snmp", "")),
+        patch.object(snmp, "_tcp_exchange", side_effect=_closed_tcp),
+    ):
         inds = snmp.probe_snmp("127.0.0.1", 161)
     by_id = {ind.id: ind for ind in inds}
     assert by_id["snmp.ber_framing"].triggered
-    assert all(i.skipped or i.id == "snmp.ber_framing" for i in inds)
-    assert len(inds) == 10
+    assert all(
+        i.skipped or i.id == "snmp.ber_framing" for i in inds if not i.id.startswith("snmp.tcp_")
+    )
+    assert len(inds) == 12
 
 
 def test_snmp_connection_error_skips_suite():
-    with patch.object(snmp, "udp_transact", return_value=(b"", "timed out")):
+    with (
+        patch.object(snmp, "udp_transact", return_value=(b"", "timed out")),
+        patch.object(snmp, "_tcp_exchange", side_effect=_closed_tcp),
+    ):
         inds = snmp.probe_snmp("127.0.0.1", 161)
-    assert len(inds) == 10
+    assert len(inds) == 12
     assert all(ind.skipped for ind in inds)
 
 
@@ -204,12 +224,14 @@ def test_snmp_safe_mode_handshake_only():
     finally:
         settings.safe_mode = old
     by_id = {ind.id: ind for ind in inds}
-    assert len(inds) == 10
+    assert len(inds) == 12
     assert not by_id["snmp.ber_framing"].skipped
     assert by_id["snmp.arbitrary_community"].skipped
     assert by_id["snmp.nosuch_success"].skipped
     assert by_id["snmp.getnext_stub"].skipped
     assert by_id["snmp.response_clone"].skipped
+    assert by_id["snmp.tcp_framing"].skipped
+    assert by_id["snmp.tcp_silent_accept"].skipped
 
 
 def test_snmp_nosuch_v1_compliant():
@@ -233,7 +255,10 @@ def test_snmp_nosuch_v1_compliant():
             return _sysuptime_response(request_id=rid, version=ver), ""
         return _sysdescr_response(request_id=rid, version=ver), ""
 
-    with patch.object(snmp, "udp_transact", side_effect=fake_udp):
+    with (
+        patch.object(snmp, "udp_transact", side_effect=fake_udp),
+        patch.object(snmp, "_tcp_exchange", side_effect=_closed_tcp),
+    ):
         inds = snmp.probe_snmp("127.0.0.1", 161)
     assert not {i.id: i for i in inds}["snmp.nosuch_success"].triggered
 
@@ -268,7 +293,10 @@ def test_snmp_getnext_and_type_tells_isolated():
             ), ""
         return _sysdescr_response(request_id=rid, version=ver, text="RealDevice OS"), ""
 
-    with patch.object(snmp, "udp_transact", side_effect=fake_udp):
+    with (
+        patch.object(snmp, "udp_transact", side_effect=fake_udp),
+        patch.object(snmp, "_tcp_exchange", side_effect=_closed_tcp),
+    ):
         inds = snmp.probe_snmp("127.0.0.1", 161)
     by_id = {ind.id: ind for ind in inds}
     assert by_id["snmp.getnext_stub"].triggered
@@ -296,8 +324,92 @@ def test_snmp_oid_echo_on_canned_name():
             return _sysdescr_response(request_id=rid, version=ver, text="RealDevice OS"), ""
         return _sysdescr_response(request_id=rid, version=ver, text="RealDevice OS"), ""
 
-    with patch.object(snmp, "udp_transact", side_effect=fake_udp):
+    with (
+        patch.object(snmp, "udp_transact", side_effect=fake_udp),
+        patch.object(snmp, "_tcp_exchange", side_effect=_closed_tcp),
+    ):
         inds = snmp.probe_snmp("127.0.0.1", 161)
     by_id = {ind.id: ind for ind in inds}
     assert by_id["snmp.oid_echo"].triggered
     assert by_id["snmp.type_facade"].triggered  # OctetString named as sysDescr for uptime path
+
+
+def test_snmp_tcp_framing_and_silent_accept():
+    def fake_tcp(host, port, payload, **kwargs):
+        return b"not-snmp", ""
+
+    with (
+        patch.object(snmp, "udp_transact", side_effect=_conformant_udp),
+        patch.object(snmp, "_tcp_exchange", side_effect=fake_tcp),
+    ):
+        inds = snmp.probe_snmp("127.0.0.1", 161)
+    by_id = {ind.id: ind for ind in inds}
+    assert by_id["snmp.tcp_framing"].triggered
+    assert not by_id["snmp.tcp_silent_accept"].triggered
+
+    with (
+        patch.object(snmp, "udp_transact", side_effect=_conformant_udp),
+        patch.object(snmp, "_tcp_exchange", return_value=(b"", "")),
+    ):
+        inds = snmp.probe_snmp("127.0.0.1", 161)
+    by_id = {ind.id: ind for ind in inds}
+    assert by_id["snmp.tcp_silent_accept"].triggered
+    assert by_id["snmp.tcp_framing"].skipped
+
+
+def test_snmp_tcp_conformant_clean():
+    def fake_tcp(host, port, payload, **kwargs):
+        parsed = snmp.parse_snmp_message(payload)
+        assert parsed is not None
+        return _sysdescr_response(request_id=parsed.request_id, version=parsed.version), ""
+
+    with (
+        patch.object(snmp, "udp_transact", side_effect=_conformant_udp),
+        patch.object(snmp, "_tcp_exchange", side_effect=fake_tcp),
+    ):
+        inds = snmp.probe_snmp("127.0.0.1", 161)
+    assert not any(ind.triggered for ind in inds)
+    by_id = {ind.id: ind for ind in inds}
+    assert not by_id["snmp.tcp_framing"].skipped
+    assert not by_id["snmp.tcp_silent_accept"].triggered
+
+
+def test_snmp_trap_port_get_facade_and_reply():
+    def fake_udp(host, port, payload, **kwargs):
+        parsed = snmp.parse_snmp_message(payload)
+        assert parsed is not None
+        if parsed.pdu_type == snmp._PDU_SNMPV2_TRAP:
+            return b"echo-trap", ""
+        return _sysdescr_response(request_id=parsed.request_id), ""
+
+    with (
+        patch.object(snmp, "udp_transact", side_effect=fake_udp),
+        patch.object(snmp, "_tcp_exchange", side_effect=_closed_tcp),
+    ):
+        inds = snmp.probe_snmp("127.0.0.1", 162)
+    by_id = {ind.id: ind for ind in inds}
+    assert len(inds) == 2
+    assert by_id["snmp.trap_get_facade"].triggered
+    assert by_id["snmp.trap_reply"].triggered
+
+
+def test_snmp_trap_port_silent_is_clean():
+    with (
+        patch.object(snmp, "udp_transact", return_value=(b"", "timed out")),
+        patch.object(snmp, "_tcp_exchange", side_effect=_closed_tcp),
+    ):
+        inds = snmp.probe_snmp("127.0.0.1", 162)
+    assert len(inds) == 2
+    assert all(ind.skipped or not ind.triggered for ind in inds)
+
+
+def test_snmp_ports_include_trap_faces():
+    from honeypot_auditor.config import probe_port_map, protocol_for_port
+
+    assert protocol_for_port(162) == "snmp"
+    assert protocol_for_port(1162) == "snmp"
+    both = probe_port_map("both")
+    assert 161 in both["snmp"]
+    assert 162 in both["snmp"]
+    assert 1162 in both["snmp"]
+    assert 1161 in both["snmp"]

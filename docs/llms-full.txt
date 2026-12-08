@@ -15,7 +15,7 @@ honeypot-auditor is a Python CLI that fingerprints whether a host behaves like a
 
 | Concept | Meaning |
 |---------|---------|
-| Basic probes | Passive intel, Nmap NSE (optional), 36 engines: SSH/Telnet/SMB/FTP/POP3/IMAP/HTTP/Redis/SMTP/VNC/SIP/MySQL/Postgres/Git/RDP/HTTP-proxy/MSSQL/MongoDB/MQTT/SNMP/DNS/NTP/TFTP/SSDP/PPTP/BGP/SOCKS/DHCP/NetBIOS/Syslog/Modbus/Elasticsearch/Docker/Kubernetes/IPP/Memcached (**94** slots · **290** indicators) |
+| Basic probes | Passive intel, Nmap NSE (optional), 36 engines: SSH/Telnet/SMB/FTP/POP3/IMAP/HTTP/Redis/SMTP/VNC/SIP/MySQL/Postgres/Git/RDP/HTTP-proxy/MSSQL/MongoDB/MQTT/SNMP/DNS/NTP/TFTP/SSDP/PPTP/BGP/SOCKS/DHCP/NetBIOS/Syslog/Modbus/Elasticsearch/Docker/Kubernetes/IPP/Memcached (**94** slots · **294** indicators) |
 | Redis (RESP) | Dual AUTH · persist/DBSIZE/TTL · MULTI/EXEC stub · COMMAND/INFO/PING stubs · AUTH wall · QUIT zombie · no FLUSHALL (see tcp/REDIS.md) |
 | SSDP (UPnP) | Unicast M-SEARCH static_signature · ST echo · MAN/HOST façades (corroboration-gated) · no multicast/NOTIFY (see udp/SSDP.md) |
 | Shell / DB expansions | SSH SFTP + hollow direct-tcpip · Telnet AYT/cmd desert · FTP FEAT lie/QUIT zombie · MySQL scramble/1045 clone · MSSQL PRELOGIN blind/LOGIN7 clone · MongoDB responseTo/hello clone |
@@ -115,7 +115,7 @@ Default (`--preset both`) probes IANA **and** docker/lab ports. Closed ports are
 | POP3 | 110 | 1110 | 110 + 1110 |
 | IMAP | 143 | 1143 | 143 + 1143 (+ 993/1993 IMAPS) |
 | MQTT | 1883 | 11883 | 1883 + 11883 (+ 8883/18883 MQTTS) |
-| SNMP | 161 (UDP) | 1161 | 161 + 1161 (+ 10161 lab UDP) |
+| SNMP | 161/162 (UDP+TCP) | 1161/1162 | 161 + 1161 + 162 + 1162 (+ 10161 lab) |
 | DNS | 53 (UDP+TCP) | 15353 | 53 + 15353 |
 | NTP | 123 (UDP) | 1123 | 123 + 1123 |
 | TFTP | 69 (UDP) | 1069 | 69 + 1069 |

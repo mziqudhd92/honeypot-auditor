@@ -12,8 +12,8 @@ matchers, and tests.
 | **state_nonpersist** | Session or object state that a real daemon would keep |
 | **static_signature** | Framing, facade, stock lure, and conformance tells |
 
-**36** protocol engines · **94** active axis slots · **290** basic scored
-indicators (**288** in the per-engine table below + **2** C2-class HTTP tells in
+**36** protocol engines · **94** active axis slots · **294** basic scored
+indicators (**292** in the per-engine table below + **2** C2-class HTTP tells in
 [`c2-decoy/`](c2-decoy/)). Host-level axes (Shodan / co-tenancy) are not
 per-protocol.
 
@@ -50,7 +50,7 @@ Source of truth for axes: `PROTOCOL_STRATEGIES` in
 | SIP | UDP→TCP | 3 | 5 | [`sip/`](sip/) | [`sip.py`](../../src/honeypot_auditor/probes/sip.py) |
 | PPTP | TCP | 3 | 5 | [`pptp/`](pptp/) | [`pptp.py`](../../src/honeypot_auditor/probes/pptp.py) |
 | BGP | TCP | 3 | 6 | [`bgp/`](bgp/) | [`bgp.py`](../../src/honeypot_auditor/probes/bgp.py) |
-| SNMP | UDP | 2 | 10 | [`snmp/`](snmp/) | [`snmp.py`](../../src/honeypot_auditor/probes/snmp.py) |
+| SNMP | UDP+TCP | 2 | 14 | [`snmp/`](snmp/) | [`snmp.py`](../../src/honeypot_auditor/probes/snmp.py) |
 | DNS | UDP+TCP | 3 | 16 | [`dns/`](dns/) | [`dns.py`](../../src/honeypot_auditor/probes/udp/dns.py) |
 | NTP | UDP | 3 | 11 | [`ntp/`](ntp/) | [`ntp.py`](../../src/honeypot_auditor/probes/udp/ntp.py) |
 | TFTP | UDP | 2 | 12 | [`tftp/`](tftp/) | [`tftp.py`](../../src/honeypot_auditor/probes/udp/tftp.py) |

@@ -1,24 +1,31 @@
 """SNMP fingerprint engine (RFC 1157 / RFC 3416 community-based).
 
-RFC non-compliance strategies (non-destructive Get/GetNext only — never Set):
+RFC non-compliance strategies (non-destructive Get/GetNext/Trap only — never Set):
   · arbitrary_auth — two random community strings both receive successful GetResponses
   · static_signature — request-id echo, invalid version facade, noSuch* handling,
     BER/PDU framing, stock sysDescr lure banners, GetNext stubs, wrong MIB ASN.1
-    types, OID-name echo failures, canned bitwise-identical replies
+    types, OID-name echo failures, canned bitwise-identical replies,
+    SNMP-over-TCP (RFC 3430) framing / silent accept, trap-port façades
 
-UDP/161 (lab 1161). SNMPv1 and SNMPv2c message wrappers only.
+UDP+TCP/161 (lab 1161, alternate 10161) for command responders; TCP/UDP 162
+(lab 1162) for notification receivers. SNMPv1 and SNMPv2c message wrappers only.
 
-See docs/strategies/snmp/, RFC 1157 §4.1, RFC 3416 §4.2.1 / §4.2.2 / §4.2.3.
+See docs/strategies/snmp/, RFC 1157 §4.1, RFC 3416 §4.2.1 / §4.2.2 / §4.2.3,
+RFC 3430 (SNMP over TCP).
 """
 
 from __future__ import annotations
 
 import secrets
+from contextlib import closing
 from dataclasses import dataclass
 
 from honeypot_auditor.models import Indicator, skipped_indicator
 from honeypot_auditor.netutil import closed_reason, udp_transact
 from honeypot_auditor.probes.common import is_safe_mode, skip_suite
+from honeypot_auditor.proxy_transport import create_connection
+from honeypot_auditor.settings import get_settings
+from honeypot_auditor.transport import bounded_probe_timeout
 
 _SNMP_SKIP = (
     (
@@ -73,6 +80,32 @@ _SNMP_SKIP = (
     ),
 )
 
+_SNMP_TCP_SKIP = (
+    (
+        "snmp.tcp_framing",
+        "SNMP-over-TCP response BER/PDU framing is invalid",
+        "static_signature",
+    ),
+    (
+        "snmp.tcp_silent_accept",
+        "SNMP-over-TCP accepts then returns no GetResponse",
+        "static_signature",
+    ),
+)
+
+_SNMP_TRAP_SKIP = (
+    (
+        "snmp.trap_get_facade",
+        "SNMP notification port answers GetRequest like an agent",
+        "static_signature",
+    ),
+    (
+        "snmp.trap_reply",
+        "SNMP notification port replies to a one-way Trap",
+        "static_signature",
+    ),
+)
+
 # SNMPv1 INTEGER version=0, SNMPv2c version=1 (RFC 3416 / RFC 1901).
 _VERSION_V1 = 0
 _VERSION_V2C = 1
@@ -81,6 +114,11 @@ _VERSION_INVALID = 99
 _PDU_GET_REQUEST = 0xA0
 _PDU_GET_NEXT_REQUEST = 0xA1
 _PDU_GET_RESPONSE = 0xA2
+_PDU_SNMPV2_TRAP = 0xA7
+
+# RFC 3430: command responders on 161, notification receivers on 162.
+_TRAP_PORTS = frozenset({162, 1162})
+_MAX_TCP_SNMP_MESSAGE = 8192  # RFC 3430 minimum supported size
 
 # RFC 1157 error-status
 _ERR_NO_ERROR = 0
@@ -99,6 +137,8 @@ _TAG_TIMETICKS = 0x43
 _OID_SYSDESCR = (1, 3, 6, 1, 2, 1, 1, 1, 0)
 _OID_SYSOBJECTID = (1, 3, 6, 1, 2, 1, 1, 2, 0)
 _OID_SYSUPTIME = (1, 3, 6, 1, 2, 1, 1, 3, 0)
+_OID_SNMP_TRAP_OID = (1, 3, 6, 1, 6, 3, 1, 1, 4, 1, 0)
+_OID_COLD_START = (1, 3, 6, 1, 6, 3, 1, 1, 5, 1)
 _OID_GARBAGE = (1, 3, 6, 1, 4, 1, 999999, 1, 0)  # enterprise OID that should not exist
 
 _STOCK_SYSDESCR = (
@@ -279,6 +319,24 @@ def build_getnext_request(
         request_id=request_id,
         pdu_type=_PDU_GET_NEXT_REQUEST,
     )
+
+
+def build_v2_trap(
+    community: str = "public",
+    *,
+    version: int = _VERSION_V2C,
+    request_id: int | None = None,
+) -> bytes:
+    """Build a minimal SNMPv2-Trap (coldStart) — never a SetRequest."""
+    rid = secrets.randbelow(0x7FFFFFFF) if request_id is None else int(request_id)
+    uptime = _ber_sequence(_ber_oid(_OID_SYSUPTIME) + _ber_integer(0, tag=_TAG_TIMETICKS))
+    trap_oid = _ber_sequence(_ber_oid(_OID_SNMP_TRAP_OID) + _ber_oid(_OID_COLD_START))
+    varbind_list = _ber_sequence(uptime + trap_oid)
+    pdu = _ber_sequence(
+        _ber_integer(rid) + _ber_integer(_ERR_NO_ERROR) + _ber_integer(0) + varbind_list,
+        tag=_PDU_SNMPV2_TRAP,
+    )
+    return _ber_sequence(_ber_integer(version) + _ber_octet_string(community) + pdu)
 
 
 def build_get_response(
@@ -504,7 +562,224 @@ def _query(
     return raw, parsed, "", rid
 
 
+def _recv_exact(sock, nbytes: int) -> bytes:
+    chunks: list[bytes] = []
+    remaining = nbytes
+    while remaining > 0:
+        buf = sock.recv(remaining)
+        if not buf:
+            break
+        chunks.append(buf)
+        remaining -= len(buf)
+    return b"".join(chunks)
+
+
+def _recv_ber_message(sock, *, timeout: float, max_bytes: int = _MAX_TCP_SNMP_MESSAGE) -> bytes:
+    """Read one BER SEQUENCE from a TCP stream (RFC 3430 serialization)."""
+    sock.settimeout(bounded_probe_timeout(timeout))
+    first = _recv_exact(sock, 2)
+    if len(first) < 2:
+        return first
+    if first[0] != 0x30:
+        extra = _recv_exact(sock, min(512, max_bytes - len(first)))
+        return first + extra
+    length_byte = first[1]
+    header = first
+    if length_byte & 0x80:
+        nbytes = length_byte & 0x7F
+        if nbytes == 0 or nbytes > 4:
+            extra = _recv_exact(sock, min(512, max_bytes - len(header)))
+            return header + extra
+        len_bytes = _recv_exact(sock, nbytes)
+        header += len_bytes
+        if len(len_bytes) != nbytes:
+            return header
+        length = int.from_bytes(len_bytes, "big")
+    else:
+        length = length_byte
+    if length < 0 or length > max_bytes:
+        extra = _recv_exact(sock, min(512, max(0, max_bytes - len(header))))
+        return header + extra
+    body = _recv_exact(sock, length)
+    return header + body
+
+
+def _tcp_exchange(host: str, port: int, payload: bytes) -> tuple[bytes, str]:
+    """Send one BER SNMP message over TCP; read one BER reply (RFC 3430).
+
+    Empty ``raw`` with empty ``err`` means the TCP connect/send succeeded but the
+    peer returned no SNMP message (silent accept). Connection failures set ``err``.
+    """
+    timeout = get_settings().timeout_seconds
+    try:
+        with closing(create_connection(host, port, timeout)) as sock:
+            sock.settimeout(bounded_probe_timeout(timeout))
+            sock.sendall(payload)
+            try:
+                raw = _recv_ber_message(sock, timeout=timeout)
+            except TimeoutError:
+                return b"", ""
+            return raw, ""
+    except (OSError, ImportError) as exc:
+        return b"", str(exc)
+
+
+def _tcp_query(
+    host: str,
+    port: int,
+    community: str,
+    oid: tuple[int, ...],
+    *,
+    version: int = _VERSION_V2C,
+    request_id: int | None = None,
+) -> tuple[bytes, SnmpMessage | None, str, int]:
+    rid = secrets.randbelow(0x7FFFFFFF) if request_id is None else int(request_id)
+    packet = build_get_request(community, oid, version=version, request_id=rid)
+    raw, err = _tcp_exchange(host, port, packet)
+    if err and not raw:
+        return b"", None, closed_reason(err), rid
+    if not raw:
+        return b"", None, "", rid
+    return raw, parse_snmp_message(raw), "", rid
+
+
+def _probe_snmp_tcp(host: str, port: int) -> list[Indicator]:
+    """RFC 3430 command-responder checks on the agent TCP face."""
+    if is_safe_mode():
+        return skip_suite(_SNMP_TCP_SKIP, "safe-mode: handshake-only probe", protocol="snmp")
+
+    raw, msg, err, _rid = _tcp_query(host, port, "public", _OID_SYSDESCR, version=_VERSION_V2C)
+    if err and not raw:
+        # Retry SNMPv1 once — mirrors the UDP baseline.
+        raw, msg, err, _rid = _tcp_query(host, port, "public", _OID_SYSDESCR, version=_VERSION_V1)
+    if err and not raw:
+        return skip_suite(_SNMP_TCP_SKIP, err, protocol="snmp", error=err)
+
+    silent_hit = not raw and not err
+    framing_hit = False
+    framing_detail = "TCP GetResponse BER framing ok"
+    if silent_hit:
+        framing_detail = "no TCP bytes after GetRequest (silent accept)"
+    elif msg is None:
+        framing_hit = True
+        framing_detail = f"TCP reply was not a parseable SNMP message ({len(raw)} bytes)"
+    elif msg.pdu_type != _PDU_GET_RESPONSE:
+        framing_hit = True
+        framing_detail = f"TCP PDU tag 0x{msg.pdu_type:02x} is not GetResponse (0xA2)"
+    else:
+        framing_detail = f"TCP GetResponse ok version={msg.version} community={msg.community!r}"
+
+    return [
+        Indicator(
+            id="snmp.tcp_framing",
+            title="SNMP-over-TCP response BER/PDU framing is invalid",
+            category="static_signature",
+            triggered=framing_hit,
+            skipped=silent_hit,
+            skip_reason="no TCP payload to frame-check" if silent_hit else "",
+            protocol="snmp",
+            detail=framing_detail,
+            evidence=raw[:256].hex(),
+            remediation=(
+                "Serialize each SNMP message as one BER SEQUENCE over TCP "
+                "(RFC 3430 §2.1); reply with GetResponse"
+            ),
+            fidelity="high" if framing_hit else "medium",
+        ),
+        Indicator(
+            id="snmp.tcp_silent_accept",
+            title="SNMP-over-TCP accepts then returns no GetResponse",
+            category="static_signature",
+            triggered=silent_hit,
+            protocol="snmp",
+            detail=(
+                "TCP accepted and GetRequest was sent, but no SNMP message returned"
+                if silent_hit
+                else f"TCP returned {len(raw)} bytes after GetRequest"
+            ),
+            evidence=raw[:128].hex(),
+            remediation=(
+                "Command responders on TCP/161 must return a BER GetResponse "
+                "(RFC 3430); refuse the connection if TCP SNMP is unsupported"
+            ),
+            fidelity="high" if silent_hit else "medium",
+        ),
+    ]
+
+
+def _probe_snmp_trap(host: str, port: int) -> list[Indicator]:
+    """Notification-receiver face (UDP/TCP 162): Get façades and Trap echoes."""
+    if is_safe_mode():
+        return skip_suite(_SNMP_TRAP_SKIP, "safe-mode: handshake-only probe", protocol="snmp")
+
+    get_raw, get_msg, get_err, _ = _query(host, port, "public", _OID_SYSDESCR)
+    tcp_get_raw, tcp_get_msg, tcp_get_err, _ = _tcp_query(host, port, "public", _OID_SYSDESCR)
+    get_hit = (get_msg is not None and _is_successful_get(get_msg)) or (
+        tcp_get_msg is not None and _is_successful_get(tcp_get_msg)
+    )
+    get_skipped = (
+        not get_hit and not get_raw and not tcp_get_raw and bool(get_err) and bool(tcp_get_err)
+    )
+
+    trap = build_v2_trap()
+    trap_udp, trap_udp_err = udp_transact(host, port, trap)
+    trap_tcp, trap_tcp_err = _tcp_exchange(host, port, trap)
+    trap_hit = bool(trap_udp or trap_tcp)
+    trap_skipped = (
+        not trap_hit and bool(trap_udp_err) and bool(trap_tcp_err) and not trap_udp and not trap_tcp
+    )
+
+    return [
+        Indicator(
+            id="snmp.trap_get_facade",
+            title="SNMP notification port answers GetRequest like an agent",
+            category="static_signature",
+            triggered=get_hit,
+            skipped=get_skipped,
+            skip_reason="; ".join(x for x in (get_err, tcp_get_err) if x),
+            protocol="snmp",
+            detail=(
+                "UDP/TCP 162 returned a successful GetResponse "
+                "(notification receivers do not speak command-responder Get)"
+                if get_hit
+                else "notification port did not answer GetRequest as an agent"
+            ),
+            evidence=(get_raw or tcp_get_raw)[:256].hex(),
+            remediation=(
+                "Keep Get/GetNext on TCP/UDP 161; notification receivers on 162 "
+                "must not answer command PDUs (RFC 3430 §2.3)"
+            ),
+            fidelity="high" if get_hit else "medium",
+        ),
+        Indicator(
+            id="snmp.trap_reply",
+            title="SNMP notification port replies to a one-way Trap",
+            category="static_signature",
+            triggered=trap_hit,
+            skipped=trap_skipped,
+            skip_reason="; ".join(x for x in (trap_udp_err, trap_tcp_err) if x),
+            protocol="snmp",
+            detail=(
+                f"SNMPv2-Trap drew {len(trap_udp) + len(trap_tcp)} reply bytes "
+                "(Trap delivery is one-way; receivers consume in silence)"
+                if trap_hit
+                else "Trap channel silent or closed without application data"
+            ),
+            evidence=(trap_udp or trap_tcp)[:256].hex(),
+            remediation="Notification receivers must not reply to Trap PDUs (RFC 3416 §4.2.6)",
+            fidelity="high" if trap_hit else "medium",
+        ),
+    ]
+
+
 def probe_snmp(host: str, port: int) -> list[Indicator]:
+    """UDP agent façade plus RFC 3430 TCP; trap ports dispatch separately."""
+    if int(port) in _TRAP_PORTS:
+        return _probe_snmp_trap(host, port)
+    return _probe_snmp_udp(host, port) + _probe_snmp_tcp(host, port)
+
+
+def _probe_snmp_udp(host: str, port: int) -> list[Indicator]:
     # Baseline: well-known "public" community against sysDescr.0
     base_raw, base_msg, base_err, base_rid = _query(
         host, port, "public", _OID_SYSDESCR, version=_VERSION_V2C
@@ -916,6 +1191,7 @@ __all__ = [
     "build_getnext_request",
     "build_get_response",
     "build_request",
+    "build_v2_trap",
     "parse_snmp_message",
     "probe_snmp",
 ]

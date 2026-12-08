@@ -1,6 +1,6 @@
 # Probe strategies
 
-**36** protocol engines (**27 TCP** + **6 UDP-only** + **3 UDP+TCP** dual-channel;
+**36** protocol engines (**27 TCP** + **5 UDP-only** + **4 UDP+TCP** dual-channel;
 SIP is UDP-first with TCP fallback). Each uses up to **3** basic probe strategies:
 
 | Strategy | Role |
@@ -31,13 +31,13 @@ That tree is the canonical place to audit and review strategies by protocol.
 | Axis catalog (code) | `PROTOCOL_STRATEGIES` in `src/honeypot_auditor/config/scoring.py` |
 
 README **Strategies** = active axes (up to 3; **94** slots). **Indicators** =
-scored tells (**290** basic total: 288 engine table + 2 C2 HTTP).
+scored tells (**294** basic total: 292 engine table + 2 C2 HTTP).
 
 ## `-p` extras
 
 `-p` maps well-known extras the same way: `443`/`8443` → HTTP (TLS),
 `8080`/`3128` → HTTP proxy, `139` → SMB, `993`/`1993` → IMAP (TLS/IMAPS),
-`8883`/`18883` → MQTT (TLS/MQTTS), `161`/`1161`/`10161` → SNMP (UDP),
+`8883`/`18883` → MQTT (TLS/MQTTS), `161`/`1161`/`10161`/`162`/`1162` → SNMP (UDP+TCP),
 `53`/`15353` → DNS (UDP+TCP), `123`/`1123` → NTP (UDP), `69`/`1069` → TFTP (UDP),
 `1900`/`11900` → SSDP (UDP), `9200`/`19200` → Elasticsearch,
 `2375`/`12375` → Docker, `6443`/`16443` → Kubernetes API, `631`/`1631` → IPP,

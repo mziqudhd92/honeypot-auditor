@@ -239,7 +239,7 @@ score/scoped formulas, fidelity, and the per-protocol matrix. See [`docs/SCORING
 
 The protocol table’s **Strategies** column counts active basic axes per face (up to
 **3**; **94** slots total). **Indicators** is the number of scored tells in that
-engine (**290** basic protocol tells; `--deep` adds 27 `deep.*` — see [`docs/DEEP.md`](docs/DEEP.md)). Shodan and co-tenancy are host-level. Co-tenancy will not
+engine (**294** basic protocol tells; `--deep` adds 27 `deep.*` — see [`docs/DEEP.md`](docs/DEEP.md)). Shodan and co-tenancy are host-level. Co-tenancy will not
 fire alone on multi-lure research stacks.
 
 ---
@@ -315,7 +315,7 @@ fire alone on multi-lure research stacks.
 | SIP | UDP→TCP | 5060 · 5060 | 3 | 5 | [SIP](docs/strategies/sip/) |
 | PPTP | TCP | 1723 · 11723 | 3 | 5 | [PPTP](docs/strategies/pptp/) |
 | BGP | TCP | 179 · 1179 | 3 | 6 | [BGP](docs/strategies/bgp/) |
-| SNMP | UDP | 161 · 1161 | 2 | 10 | [SNMP](docs/strategies/snmp/) |
+| SNMP | UDP+TCP | 161 · 1161 · 162 · 1162 | 2 | 14 | [SNMP](docs/strategies/snmp/) |
 | DNS | UDP+TCP | 53 · 15353 | 3 | 16 | [DNS](docs/strategies/dns/) |
 | NTP | UDP | 123 · 1123 | 3 | 11 | [NTP](docs/strategies/ntp/) |
 | TFTP | UDP | 69 · 1069 | 2 | 12 | [TFTP](docs/strategies/tftp/) |
@@ -328,8 +328,9 @@ fire alone on multi-lure research stacks.
 
 Implicit-TLS faces reuse their cleartext engines over TLS: **IMAPS** 993 · 1993
 (imap) and **POP3S** 995 · 1995 (pop3, incl. the pre-TLS plaintext-banner tell).
-**BGP** is new in this release (**SOCKS4/5**, **DHCP**, **NetBIOS**, **Syslog**, and
-**Modbus TCP** shipped earlier; SNMP / DNS / NTP / TFTP / SSDP before that).
+**SNMP over TCP** (RFC 3430; trap faces 162/1162) and **BGP** are new in this
+release (**SOCKS4/5**, **DHCP**, **NetBIOS**, **Syslog**, and **Modbus TCP**
+shipped earlier; SNMP-over-UDP / DNS / NTP / TFTP / SSDP before that).
 
 See [`docs/strategies/`](docs/strategies/) for per-protocol strategy guides and
 [`docs/SCORING.md`](docs/SCORING.md) for fidelity / corroboration. Recent

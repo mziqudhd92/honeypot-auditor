@@ -108,6 +108,8 @@ _EXTRA_PORT_PROTOCOLS: dict[int, str] = {
     8883: "mqtt",
     18883: "mqtt",  # lab MQTTS (implicit TLS), pairs with cleartext lab 11883
     10161: "snmp",  # alternate lab SNMP (UDP), pairs with cleartext lab 1161
+    162: "snmp",  # SNMP trap / notification receiver (UDP+TCP, RFC 3430)
+    1162: "snmp",  # lab SNMP trap / notification receiver
     15353: "dns",  # lab DNS (UDP), pairs with IANA 53
     1080: "socks",
     11080: "socks",  # lab SOCKS4/5, pairs with IANA 1080
@@ -266,6 +268,13 @@ def probe_port_map(
         http_ports = ports.get("http")
         if http_ports is not None and 443 not in http_ports:
             http_ports.append(443)
+        snmp_ports = ports.get("snmp")
+        if snmp_ports is not None and 162 not in snmp_ports:
+            snmp_ports.append(162)
+    if not extra_ports and preset == "both":
+        snmp_ports = ports.get("snmp")
+        if snmp_ports is not None and 1162 not in snmp_ports:
+            snmp_ports.append(1162)
     if overrides:
         for name, port in overrides.items():
             ports[name] = [_require_tcp_port(int(port), label=f"port for {name}")]
