@@ -3,6 +3,10 @@
 Primary entry point: `honeypot-auditor`. Subcommands: `wizard`, `serve`,
 `check-sig` (see [docs hub](README.md)).
 
+Inventory: **37** protocol engines · **97** strategy slots · **300** basic
+indicators (including NFS v4+ on TCP/2049). Full matrix:
+[README · Supported protocols](../README.md#--supported-protocols--ports--).
+
 Authorization: any **public** target (single host or CIDR) requires
 `--confirm-authorized`. Private/lab addresses do not.
 
@@ -72,5 +76,5 @@ honeypot-auditor --target 203.0.113.10 --confirm-authorized \
 ## Related
 
 - Port matrix: [README · Supported protocols](../README.md#--supported-protocols--ports--)
-- Strategy guides: [strategies/](strategies/)
+- Strategy guides: [strategies/](strategies/) · [NFS v4+](strategies/nfs/) · [SNMP](strategies/snmp/) · [BGP](strategies/bgp/)
 - Scoring: [SCORING.md](SCORING.md)

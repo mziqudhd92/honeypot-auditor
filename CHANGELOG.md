@@ -25,6 +25,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Changed
 
+- Docs hub sync for NFS v4+: inventory **37** / **97** / **300** across Pages,
+  scoring, agents/llms briefs, CLI, strategy guides, and `docs/sitemap.xml`.
 - Docs hub sync for SNMP-over-TCP: inventory **36** / **94** / **294** across
   Pages, scoring, agents/llms briefs, strategy guides, and `docs/sitemap.xml`.
 - Docs hub sync for BGP + Syslog: inventory **36** / **94** / **290** across

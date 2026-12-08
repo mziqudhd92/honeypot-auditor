@@ -122,7 +122,7 @@ Default (`--preset both`) probes IANA **and** docker/lab ports. Closed ports are
 | SSDP | 1900 (UDP) | 11900 | 1900 + 11900 |
 | PPTP | 1723 | 11723 | 1723 + 11723 |
 | BGP | 179 | 1179 | 179 + 1179 |
-| NFS | 2049 | 12049 | 2049 + 12049 |
+| NFS (v4+) | 2049 (TCP) | 12049 | 2049 + 12049 |
 | SOCKS4/5 | 1080 | 11080 | 1080 + 11080 |
 | Syslog | 514 (UDP+TCP) | 10514 | 514 + 10514 |
 | DHCP | 67 (UDP) | 1067 | 67 + 1067 |
