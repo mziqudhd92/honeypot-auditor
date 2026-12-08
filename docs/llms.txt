@@ -1,6 +1,6 @@
 # honeypot-auditor
 
-> Multi-protocol honeypot fingerprinter CLI. Non-destructive probes + optional Shodan Honeyscore. Authorized targets only.
+> Multi-protocol honeypot fingerprinter CLI (36 engines · 94 strategy slots · 290 indicators). Non-destructive probes + optional Shodan Honeyscore. Authorized targets only.
 
 Site: https://mziqudhd92.github.io/honeypot-auditor/
 Repo: https://github.com/mziqudhd92/honeypot-auditor
@@ -81,7 +81,9 @@ Always require authorization for non-private targets (`--confirm-authorized`). N
 - TFTP probe guide (TID / option RFC non-compliance): https://mziqudhd92.github.io/honeypot-auditor/udp/TFTP.md
 - SSDP/UPnP probe guide (incl. MAN/HOST façades): https://mziqudhd92.github.io/honeypot-auditor/udp/SSDP.md
 - PPTP probe guide (control-channel non-compliance): https://mziqudhd92.github.io/honeypot-auditor/tcp/PPTP.md
+- BGP probe guide (OPEN façades / NOTIFICATION stub): https://mziqudhd92.github.io/honeypot-auditor/strategies/bgp/
 - SOCKS4/5 probe guide (circuit proxy façades): https://mziqudhd92.github.io/honeypot-auditor/strategies/socks/
+- Syslog probe guide (ack-less channel silence): https://mziqudhd92.github.io/honeypot-auditor/strategies/syslog/
 - Redis probe guide (RESP + TTL + MULTI/EXEC): https://mziqudhd92.github.io/honeypot-auditor/tcp/REDIS.md
 - SSH / Telnet / FTP guides: https://mziqudhd92.github.io/honeypot-auditor/tcp/SSH.md · TELNET.md · FTP.md
 - MySQL / MSSQL / MongoDB guides: https://mziqudhd92.github.io/honeypot-auditor/tcp/MYSQL.md · MSSQL.md · MONGODB.md

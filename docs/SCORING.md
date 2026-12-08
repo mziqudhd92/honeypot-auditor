@@ -135,6 +135,33 @@ control-message semantics over stock hostname/vendor IOCs alone — see
 
 Full indicator list, ports, safe-mode, and non-destructive policy: [`strategies/pptp/`](strategies/pptp/).
 
+### BGP (basic probe)
+
+BGP uses **all three** basic strategies on TCP/179 (lab 1179). Prefer OPEN /
+NOTIFICATION semantics over stock lure IOCs alone — see
+[`strategies/bgp/`](strategies/bgp/). Never sends UPDATE or injects routes.
+
+| ID | Category | Notes |
+|----|----------|-------|
+| `bgp.open_facade` | arbitrary_auth | Dual distinct OPEN (AS + TEST-NET BGP-ID) both answered with peer OPEN (gated) |
+| `bgp.open_freeze` | state_nonpersist | Identical peer OPEN bodies across reconnects (folded when dual OPEN already scored) |
+| `bgp.framing` / `bgp.version_facade` / `bgp.notification_stub` / `bgp.silent_accept` | static_signature | BGP framing · version ≠ 4 / stock lure · malformed → OPEN/KEEPALIVE · silent TCP accept |
+
+Full indicator list, ports, safe-mode, and non-destructive policy: [`strategies/bgp/`](strategies/bgp/).
+
+### Syslog (basic probe)
+
+Syslog uses **static_signature** only (UDP/514 + TCP/514). The tell is *any*
+reply where RFC 5426 / RFC 6587 mandate silence — see
+[`strategies/syslog/`](strategies/syslog/).
+
+| ID | Category | Notes |
+|----|----------|-------|
+| `syslog.unexpected_reply` | static_signature | UDP datagram drew a reply (RFC 5426 is fire-and-forget) |
+| `syslog.tcp_reply` | static_signature | RFC 6587 TCP frame drew a reply/echo |
+
+Full strategy narrative and safe-mode (TCP skipped; UDP still probed): [`strategies/syslog/`](strategies/syslog/).
+
 ### SOCKS4/5 (basic probe)
 
 SOCKS uses **all three** basic strategies (TCP/1080). Prefer method/auth/CONNECT

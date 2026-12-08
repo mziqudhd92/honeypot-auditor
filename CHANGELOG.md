@@ -17,6 +17,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Changed
 
+- Docs hub sync for BGP + Syslog: inventory **36** / **94** / **290** across
+  `docs/index.html`, `docs/README.md`, `docs/SCORING.md`, `docs/agents.md`,
+  `docs/llms.txt`, `docs/llms-full.txt`, and `docs/sitemap.xml`.
 - Declare Production/Stable in Python package metadata and test every advertised
   Python minor version from 3.11 to 3.14.
 - Verify tag and package versions, tests, lint, and artifacts before publishing

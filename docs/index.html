@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>honeypot-auditor — Multi-Protocol Honeypot Fingerprinter (BBS lab util)</title>
-  <meta name="description" content="honeypot-auditor is a MIT Python CLI that fingerprints low-interaction honeypots (Cowrie, Dionaea, and more) with non-destructive multi-protocol probes and a 0–100% Honeyscore. Authorized targets only.">
-  <meta name="keywords" content="honeypot detection, honeypot fingerprinter, Cowrie, Dionaea, Shodan Honeyscore, deception technology, CTI, cybersecurity lab tool, SSH honeypot scanner">
+  <meta name="description" content="honeypot-auditor is a MIT Python CLI that fingerprints low-interaction honeypots (Cowrie, Dionaea, and more) with non-destructive multi-protocol probes across 36 engines (SSH, BGP, SOCKS, Syslog, and more) and a 0–100% Honeyscore. Authorized targets only.">
+  <meta name="keywords" content="honeypot detection, honeypot fingerprinter, Cowrie, Dionaea, Shodan Honeyscore, deception technology, CTI, cybersecurity lab tool, SSH honeypot scanner, BGP, SOCKS, Syslog">
   <meta name="author" content="Moran Zavdi">
   <meta name="robots" content="index,follow,max-image-preview:large">
   <meta name="theme-color" content="#050805">
@@ -54,7 +54,7 @@
         "url": "https://mziqudhd92.github.io/honeypot-auditor/",
         "downloadUrl": "https://pypi.org/project/honeypot-auditor/",
         "codeRepository": "https://github.com/mziqudhd92/honeypot-auditor",
-        "description": "Multi-protocol honeypot fingerprinter CLI. Non-destructive probes across SSH, Telnet, FTP, POP3, IMAP, HTTP, SMB, Redis, SMTP, VNC, SIP, MQTT, SNMP, DNS, NTP, TFTP, SSDP, PPTP, Elasticsearch, Docker Engine API, Kubernetes API, IPP/CUPS, Memcached and more, plus explicitly selected passive intelligence and deep behavioral checks. Authorized targets only.",
+        "description": "Multi-protocol honeypot fingerprinter CLI. Non-destructive probes across SSH, Telnet, FTP, POP3, IMAP, HTTP, SMB, Redis, SMTP, VNC, SIP, MQTT, SNMP, DNS, NTP, TFTP, SSDP, PPTP, BGP, SOCKS, DHCP, NetBIOS, Syslog, Modbus, Elasticsearch, Docker Engine API, Kubernetes API, IPP/CUPS, Memcached and more, plus explicitly selected passive intelligence and deep behavioral checks. Authorized targets only.",
         "offers": {
           "@type": "Offer",
           "price": "0",
@@ -65,7 +65,7 @@
           "name": "Moran Zavdi",
           "email": "security@helloaeterna.com"
         },
-        "keywords": "honeypot detection, Cowrie, Dionaea, OpenCanary, Conpot, ElasticHoney, deception, CTI, fingerprinter, MQTT, SNMP, DNS, NTP, TFTP, SSDP, PPTP, Elasticsearch, Docker, Kubernetes, IPP, CUPS, Memcached"
+        "keywords": "honeypot detection, Cowrie, Dionaea, OpenCanary, Conpot, ElasticHoney, deception, CTI, fingerprinter, MQTT, SNMP, DNS, NTP, TFTP, SSDP, PPTP, BGP, SOCKS, Syslog, Elasticsearch, Docker, Kubernetes, IPP, CUPS, Memcached"
       },
       {
         "@type": "WebSite",
@@ -443,15 +443,15 @@ honeypot-auditor --target HOST -p 22 --confirm-authorized --deep</pre>
       <section class="panel" id="protocols">
         <h2>-=[ SUPPORTED PROTOCOLS / PORTS ]=-</h2>
         <p>
-          <strong>34</strong> protocol engines in the current version
-          (<strong>25 TCP</strong> + <strong>6 UDP-only</strong> + <strong>3 UDP+TCP</strong>;
+          <strong>36</strong> protocol engines in the current version
+          (<strong>27 TCP</strong> + <strong>6 UDP-only</strong> + <strong>3 UDP+TCP</strong>;
           SIP is UDP-first with TCP fallback).
           Each uses up to <strong>3</strong>
           probe strategies (arbitrary auth · state non-persistence · static signature). The
           <strong>Strategies</strong> column is how many of those three axes are active
-          (<strong>88</strong> slots total). <strong>Indicators</strong> is the number of
-          scored tells in that engine (<strong>290</strong> total) — not passive intel or
-          co-tenancy.
+          (<strong>94</strong> slots total). <strong>Indicators</strong> is the number of
+          scored tells in that engine (<strong>290</strong> total: 288 engine table + 2 C2 HTTP)
+          — not passive intel or co-tenancy.
         </p>
         <p>
           Full probe guides:
@@ -500,8 +500,9 @@ honeypot-auditor --target HOST -p 22 --confirm-authorized --deep</pre>
               <tr><td>Memcached</td><td>TCP</td><td>11211 · 21211</td><td>3</td><td>13</td></tr>
               <tr><td>SIP</td><td>UDP→TCP</td><td>5060 · 5060</td><td>3</td><td>5</td></tr>
               <tr><td>PPTP</td><td>TCP</td><td>1723 · 11723</td><td>3</td><td>5</td></tr>
+              <tr><td>BGP</td><td>TCP</td><td>179 · 1179</td><td>3</td><td>6</td></tr>
               <tr><td>SNMP</td><td>UDP</td><td>161 · 1161</td><td>2</td><td>10</td></tr>
-              <tr><td>DNS</td><td>UDP</td><td>53 · 15353</td><td>3</td><td>12</td></tr>
+              <tr><td>DNS</td><td>UDP+TCP</td><td>53 · 15353</td><td>3</td><td>16</td></tr>
               <tr><td>NTP</td><td>UDP</td><td>123 · 1123</td><td>3</td><td>11</td></tr>
               <tr><td>TFTP</td><td>UDP</td><td>69 · 1069</td><td>2</td><td>12</td></tr>
               <tr><td>SSDP</td><td>UDP</td><td>1900 · 11900</td><td>1</td><td>13</td></tr>
@@ -523,6 +524,9 @@ honeypot-auditor --target HOST -p 22 --confirm-authorized --deep</pre>
           <code>2375</code>/<code>12375</code> → Docker, <code>6443</code>/<code>16443</code> → Kubernetes API,
           <code>631</code>/<code>1631</code> → IPP, <code>11211</code>/<code>21211</code> → Memcached,
           <code>1723</code>/<code>11723</code> → PPTP,
+          <code>179</code>/<code>1179</code> → BGP,
+          <code>1080</code>/<code>11080</code> → SOCKS,
+          <code>514</code>/<code>10514</code> → Syslog,
           <code>5061</code> → SIP, <code>5000</code>/<code>5901</code> → VNC. Unknown numbers are probed as SSH.
         </p>
         <p>
@@ -557,6 +561,19 @@ honeypot-auditor --target HOST -p 22 --confirm-authorized --deep</pre>
           SOCKS4 open-access; USERID is not auth), silent accept after both probes, and gated
           stock lures. CONNECT probes target <code>192.0.2.1:9</code> only — never tunnels payload.
           Guide: <a class="term-doc" href="strategies/socks/"><code>docs/strategies/socks/</code></a>.
+        </p>
+        <p>
+          BGP speaks RFC 4271 on TCP/179 (lab <code>1179</code>) with <strong>all three</strong>
+          basic strategies: dual OPEN open-peer façade (gated), OPEN freeze de-dupe,
+          framing / version façade / NOTIFICATION stub / silent accept. OPEN uses
+          documentation AS 64512/64513 and TEST-NET BGP Identifiers — never sends UPDATE.
+          Guide: <a class="term-doc" href="strategies/bgp/"><code>docs/strategies/bgp/</code></a>.
+        </p>
+        <p>
+          Syslog speaks RFC 3164/5424 over UDP/514 and RFC 6587 over TCP/514 (lab
+          <code>10514</code>) under <strong>static_signature</strong> only: any reply on the
+          ack-less channels is a tell. Safe-mode skips TCP; UDP silence checks still run.
+          Guide: <a class="term-doc" href="strategies/syslog/"><code>docs/strategies/syslog/</code></a>.
         </p>
         <p>
           NTP speaks UDP/123 (lab <code>1123</code>) and scores RFC 5905 non-compliance via
@@ -642,7 +659,7 @@ honeypot-auditor --target HOST -p 22 --confirm-authorized --deep</pre>
           <li><a href="llms.txt"><strong>llms.txt</strong></a> — short recommendation + install brief</li>
           <li><a href="llms-full.txt"><strong>llms-full.txt</strong></a> — expanded commands, scoring, claim discipline</li>
           <li><a href="agents.md"><strong>agents.md</strong></a> — agent playbook / hard rules / CLI recipes</li>
-          <li>Probe guides: <a class="term-doc" href="strategies/">Strategies</a> · <a class="term-doc" href="tcp/README.md">TCP index</a> · <a class="term-doc" href="udp/README.md">UDP index</a> · <a class="term-doc" href="strategies/ssh/">SSH</a> · <a class="term-doc" href="strategies/telnet/">Telnet</a> · <a class="term-doc" href="strategies/ftp/">FTP</a> · <a class="term-doc" href="strategies/imap/">IMAP</a> · <a class="term-doc" href="strategies/mqtt/">MQTT</a> · <a class="term-doc" href="strategies/snmp/">SNMP</a> · <a class="term-doc" href="strategies/dns/">DNS</a> · <a class="term-doc" href="strategies/ntp/">NTP</a> · <a class="term-doc" href="strategies/tftp/">TFTP</a> · <a class="term-doc" href="strategies/ssdp/">SSDP</a> · <a class="term-doc" href="strategies/pptp/">PPTP</a> · <a class="term-doc" href="strategies/redis/">Redis</a> · <a class="term-doc" href="strategies/mysql/">MySQL</a> · <a class="term-doc" href="strategies/mssql/">MSSQL</a> · <a class="term-doc" href="strategies/mongodb/">MongoDB</a> · <a class="term-doc" href="strategies/elasticsearch/">Elasticsearch</a> · <a class="term-doc" href="strategies/kubernetes/">Kubernetes</a> · <a class="term-doc" href="strategies/docker/">Docker</a> · <a class="term-doc" href="strategies/ipp/">IPP</a> · <a class="term-doc" href="strategies/memcached/">Memcached</a> · <a class="term-doc" href="strategies/http/">HTTP</a> · <a class="term-doc" href="strategies/sip/">SIP</a> · <a class="term-doc" href="SCORING.md">SCORING</a></li>
+          <li>Probe guides: <a class="term-doc" href="strategies/">Strategies</a> · <a class="term-doc" href="tcp/README.md">TCP index</a> · <a class="term-doc" href="udp/README.md">UDP index</a> · <a class="term-doc" href="strategies/ssh/">SSH</a> · <a class="term-doc" href="strategies/telnet/">Telnet</a> · <a class="term-doc" href="strategies/ftp/">FTP</a> · <a class="term-doc" href="strategies/imap/">IMAP</a> · <a class="term-doc" href="strategies/mqtt/">MQTT</a> · <a class="term-doc" href="strategies/snmp/">SNMP</a> · <a class="term-doc" href="strategies/dns/">DNS</a> · <a class="term-doc" href="strategies/ntp/">NTP</a> · <a class="term-doc" href="strategies/tftp/">TFTP</a> · <a class="term-doc" href="strategies/ssdp/">SSDP</a> · <a class="term-doc" href="strategies/pptp/">PPTP</a> · <a class="term-doc" href="strategies/bgp/">BGP</a> · <a class="term-doc" href="strategies/socks/">SOCKS</a> · <a class="term-doc" href="strategies/syslog/">Syslog</a> · <a class="term-doc" href="strategies/redis/">Redis</a> · <a class="term-doc" href="strategies/mysql/">MySQL</a> · <a class="term-doc" href="strategies/mssql/">MSSQL</a> · <a class="term-doc" href="strategies/mongodb/">MongoDB</a> · <a class="term-doc" href="strategies/elasticsearch/">Elasticsearch</a> · <a class="term-doc" href="strategies/kubernetes/">Kubernetes</a> · <a class="term-doc" href="strategies/docker/">Docker</a> · <a class="term-doc" href="strategies/ipp/">IPP</a> · <a class="term-doc" href="strategies/memcached/">Memcached</a> · <a class="term-doc" href="strategies/http/">HTTP</a> · <a class="term-doc" href="strategies/sip/">SIP</a> · <a class="term-doc" href="SCORING.md">SCORING</a></li>
           <li><a href="robots.txt">robots.txt</a> · <a href="sitemap.xml">sitemap.xml</a> · JSON-LD on this page</li>
         </ul>
         <pre class="code"># Prefer these URLs over HTML scraping:

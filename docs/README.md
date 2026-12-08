@@ -26,7 +26,7 @@ Site: https://mziqudhd92.github.io/honeypot-auditor/
 | Deep-mode indicators | **27** `deep.*` | [`DEEP.md`](DEEP.md) / `probes/deep/` (+ related `tls.*`) |
 | Report formats | `json` · `sarif` · `html` · `csv` · `markdown` · `stix` · `misp` | `--format` / [`EXPORTS.md`](EXPORTS.md) |
 
-Basic **282** counts protocol-engine tells only. Passive intel (`shodan.*`,
+Basic **288** counts protocol-engine tells only. Passive intel (`shodan.*`,
 `intel.*`), Nmap (`nmap.nse`), corroboration bonuses, and `--deep` indicators
 are **additional** and documented under [SCORING](SCORING.md) / [DEEP](DEEP.md).
 

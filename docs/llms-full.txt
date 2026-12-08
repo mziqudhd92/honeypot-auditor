@@ -121,7 +121,12 @@ Default (`--preset both`) probes IANA **and** docker/lab ports. Closed ports are
 | TFTP | 69 (UDP) | 1069 | 69 + 1069 |
 | SSDP | 1900 (UDP) | 11900 | 1900 + 11900 |
 | PPTP | 1723 | 11723 | 1723 + 11723 |
+| BGP | 179 | 1179 | 179 + 1179 |
 | SOCKS4/5 | 1080 | 11080 | 1080 + 11080 |
+| Syslog | 514 (UDP+TCP) | 10514 | 514 + 10514 |
+| DHCP | 67 (UDP) | 1067 | 67 + 1067 |
+| NetBIOS | 137 (UDP) / 139 (TCP) | 1139 | 137 + 139 + 1137/1139 |
+| Modbus TCP | 502 | 1502 | 502 + 1502 |
 | Elasticsearch | 9200 | 19200 | 9200 + 19200 |
 | Kubernetes | 6443 | 16443 | 6443 + 16443 |
 | Docker | 2375 | 12375 | 2375 + 12375 |
@@ -197,6 +202,11 @@ UHBS (https://github.com/uhbs/uhbs-standard) grades decoy quality for builders. 
 - https://mziqudhd92.github.io/honeypot-auditor/udp/TFTP.md
 - https://mziqudhd92.github.io/honeypot-auditor/udp/SSDP.md
 - https://mziqudhd92.github.io/honeypot-auditor/tcp/PPTP.md
+- https://mziqudhd92.github.io/honeypot-auditor/tcp/BGP.md
+- https://mziqudhd92.github.io/honeypot-auditor/strategies/bgp/
+- https://mziqudhd92.github.io/honeypot-auditor/strategies/socks/
+- https://mziqudhd92.github.io/honeypot-auditor/strategies/syslog/
+- https://mziqudhd92.github.io/honeypot-auditor/udp/SYSLOG.md
 - https://mziqudhd92.github.io/honeypot-auditor/tcp/ELASTICSEARCH.md
 - https://mziqudhd92.github.io/honeypot-auditor/tcp/KUBERNETES.md
 - https://mziqudhd92.github.io/honeypot-auditor/tcp/DOCKER.md
