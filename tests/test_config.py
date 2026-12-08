@@ -51,6 +51,67 @@ def test_probe_port_map_both_includes_iana_and_lab():
     assert ports["mssql"] == [1433]
     assert ports["mongodb"] == [27017]
     assert ports["ntp"] == [123, 1123]
+    assert ports["bgp"] == [179, 1179]
+    assert ports["nfs"] == [2049, 12049]
+    assert ports["syslog"] == [514, 10514]
+    assert ports["snmp"] == [161, 1161, 162, 1162]
+
+
+def test_engine_schedules_today_protocol_faces():
+    """Production job list must include BGP/NFS/Syslog/SNMP trap on both presets."""
+    import argparse
+
+    from honeypot_auditor.engine import _probe_jobs
+    from honeypot_auditor.settings import Settings, bind_audit_settings
+
+    args = argparse.Namespace(
+        with_nmap=False,
+        shodan_history=False,
+        deep=False,
+        intel_key=[],
+        intel_provider=[],
+        shodan_key="",
+    )
+    expected_both = {
+        "bgp:179",
+        "bgp:1179",
+        "nfs:2049",
+        "nfs:12049",
+        "syslog:514",
+        "syslog:10514",
+        "snmp:161",
+        "snmp:1161",
+        "snmp:162",
+        "snmp:1162",
+    }
+    expected_docker = {
+        "bgp:1179",
+        "nfs:12049",
+        "syslog:10514",
+        "snmp:1161",
+        "snmp:1162",
+    }
+    from honeypot_auditor.config import probe_port_map
+
+    with bind_audit_settings(Settings()):
+        both_jobs, _ = _probe_jobs(
+            "127.0.0.1", probe_port_map("both"), args, include_shodan=False
+        )
+        docker_jobs, _ = _probe_jobs(
+            "127.0.0.1", probe_port_map("docker-research"), args, include_shodan=False
+        )
+    assert expected_both <= {name for name, _ in both_jobs}
+    assert expected_docker <= {name for name, _ in docker_jobs}
+    # IANA must not schedule the lab trap face.
+    with bind_audit_settings(Settings()):
+        iana_jobs, _ = _probe_jobs(
+            "127.0.0.1", probe_port_map("iana"), args, include_shodan=False
+        )
+    iana_names = {name for name, _ in iana_jobs}
+    assert "snmp:162" in iana_names
+    assert "snmp:1162" not in iana_names
+    assert "bgp:179" in iana_names
+    assert "bgp:1179" not in iana_names
 
 
 def test_probe_port_map_dash_p_is_exclusive():

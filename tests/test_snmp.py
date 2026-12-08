@@ -403,6 +403,17 @@ def test_snmp_trap_port_silent_is_clean():
     assert all(ind.skipped or not ind.triggered for ind in inds)
 
 
+def test_snmp_lab_trap_port_dispatches_trap_suite():
+    """Lab 1162 must use the trap façade, not the agent UDP+TCP suite."""
+    with (
+        patch.object(snmp, "udp_transact", return_value=(b"", "timed out")),
+        patch.object(snmp, "_tcp_exchange", side_effect=_closed_tcp),
+    ):
+        inds = snmp.probe_snmp("127.0.0.1", 1162)
+    assert {i.id for i in inds} == {"snmp.trap_get_facade", "snmp.trap_reply"}
+    assert not any(i.id.startswith("snmp.tcp_") for i in inds)
+
+
 def test_snmp_ports_include_trap_faces():
     from honeypot_auditor.config import probe_port_map, protocol_for_port
 
@@ -413,3 +424,8 @@ def test_snmp_ports_include_trap_faces():
     assert 162 in both["snmp"]
     assert 1162 in both["snmp"]
     assert 1161 in both["snmp"]
+    docker = probe_port_map("docker-research")
+    assert docker["snmp"] == [1161, 1162]
+    iana = probe_port_map("iana")
+    assert 162 in iana["snmp"]
+    assert 1162 not in iana["snmp"]

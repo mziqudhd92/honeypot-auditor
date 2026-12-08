@@ -90,6 +90,41 @@ def test_projection_keeps_only_cheap_fields():
     assert row["family"] == "mysql"
 
 
+def test_today_protocol_ports_map_by_port_not_product():
+    """BGP/NFS/Syslog/SNMP trap families come from port maps, not product strings."""
+    from honeypot_auditor.config.history_families import LEGACY_DB_ICS_FAMILIES, PORT_FAMILY
+    from honeypot_auditor.probes.history_intel import port_family
+
+    for port, family in (
+        (179, "bgp"),
+        (1179, "bgp"),
+        (2049, "nfs"),
+        (12049, "nfs"),
+        (514, "syslog"),
+        (10514, "syslog"),
+        (161, "snmp"),
+        (162, "snmp"),
+        (1161, "snmp"),
+        (1162, "snmp"),
+    ):
+        assert PORT_FAMILY[port] == family
+        assert port_family(port, product="") == family
+    assert {"bgp", "nfs", "syslog"} <= LEGACY_DB_ICS_FAMILIES
+    # Port wins even when product is empty / unrelated — no signature protocol ID.
+    assert port_family(2049, product="Apache") == "nfs"
+    assert port_family(1179, product="OpenSSH") == "bgp"
+
+
+def test_sudden_buffet_counts_bgp_nfs_syslog_families():
+    """New control-plane / storage / log faces raise legacy entropy like ICS/DB."""
+    ports = [179, 2049, 514, 161, 502, 23, 445, 3306]  # 8 ports, ≥4 legacy families
+    rows = [{"port": p, "transport": "tcp", "timestamp": _ts(0.5), "product": ""} for p in ports]
+    ind = evaluate_sudden_buffet(rows)
+    assert ind is not None
+    assert ind.triggered is True
+    assert ind.fidelity == "high"
+
+
 def test_shodan_history_indicators_skip_on_error():
     with patch(
         "honeypot_auditor.probes.history_intel.fetch_shodan_history",

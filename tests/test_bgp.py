@@ -84,10 +84,21 @@ def test_bgp_builders_and_parse():
 
 
 def test_bgp_registry_and_ports():
+    from honeypot_auditor.config import (
+        PORT_PRESET_DOCKER_RESEARCH,
+        probe_port_map,
+        protocol_for_port,
+    )
+
     assert "bgp" in PROBE_BY_PROTOCOL
     assert PROBE_BY_PROTOCOL["bgp"] is bgp.probe_bgp
     assert "bgp" in PROTOCOL_STRATEGIES
     assert PORT_PRESET_IANA["bgp"] == 179
+    assert PORT_PRESET_DOCKER_RESEARCH["bgp"] == 1179
+    assert protocol_for_port(179) == "bgp"
+    assert protocol_for_port(1179) == "bgp"
+    assert probe_port_map("both")["bgp"] == [179, 1179]
+    assert probe_port_map("docker-research")["bgp"] == [1179]
     row = PROTOCOL_STRATEGIES["bgp"]
     assert row["arbitrary_auth"]
     assert row["state_nonpersist"]

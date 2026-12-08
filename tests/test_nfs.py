@@ -215,3 +215,5 @@ def test_nfs_ports_in_both_preset():
     assert protocol_for_port(12049) == "nfs"
     both = probe_port_map("both")
     assert both["nfs"] == [2049, 12049]
+    assert probe_port_map("docker-research")["nfs"] == [12049]
+    assert probe_port_map("iana")["nfs"] == [2049]

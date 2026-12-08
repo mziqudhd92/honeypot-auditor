@@ -34,10 +34,21 @@ def _exchange(data: bytes = b"", error: str = "") -> UdpExchange:
 
 
 def test_syslog_registry_and_ports():
+    from honeypot_auditor.config import (
+        PORT_PRESET_DOCKER_RESEARCH,
+        probe_port_map,
+        protocol_for_port,
+    )
+
     assert "syslog" in PROBE_BY_PROTOCOL
     assert PROBE_BY_PROTOCOL["syslog"] is syslog.probe_syslog
     assert "syslog" in PROTOCOL_STRATEGIES
     assert PORT_PRESET_IANA["syslog"] == 514
+    assert PORT_PRESET_DOCKER_RESEARCH["syslog"] == 10514
+    assert protocol_for_port(514) == "syslog"
+    assert protocol_for_port(10514) == "syslog"
+    assert probe_port_map("both")["syslog"] == [514, 10514]
+    assert probe_port_map("docker-research")["syslog"] == [10514]
     assert any(e.name == "syslog" for e in discover_udp_engines())
     row = PROTOCOL_STRATEGIES["syslog"]
     assert row["static_signature"]

@@ -275,7 +275,8 @@ def probe_port_map(
         snmp_ports = ports.get("snmp")
         if snmp_ports is not None and 162 not in snmp_ports:
             snmp_ports.append(162)
-    if not extra_ports and preset == "both":
+    # Lab trap face pairs with docker-research 1161 the same way 162 pairs with IANA 161.
+    if not extra_ports and preset in ("both", "docker-research"):
         snmp_ports = ports.get("snmp")
         if snmp_ports is not None and 1162 not in snmp_ports:
             snmp_ports.append(1162)
