@@ -50,9 +50,11 @@ docs/tcp/                     # this transport index (+ move stubs)
 | Kubernetes | 6443 | 16443 | [strategies/kubernetes](../strategies/kubernetes/) | all three |
 | SIP | 5060 | 5060 | [strategies/sip](../strategies/sip/) | all three (UDP→TCP) |
 | PPTP | 1723 | 11723 | [strategies/pptp](../strategies/pptp/) | all three |
+| BGP | 179 | 1179 | [strategies/bgp](../strategies/bgp/) | all three |
 | Modbus TCP | 502 | 1502 | [strategies/modbus](../strategies/modbus/) | state + static |
 | DNS | 53 | 15353 | [strategies/dns](../strategies/dns/) | all three (UDP + TCP length-prefix) |
 | SOCKS4/5 | 1080 | 11080 | [strategies/socks](../strategies/socks/) | all three |
+| Syslog | 514 | 10514 | [strategies/syslog](../strategies/syslog/) | static (UDP + TCP) |
 
 Lab aliases come from the `docker-research` / `both` presets in
 `config/ports.py`.

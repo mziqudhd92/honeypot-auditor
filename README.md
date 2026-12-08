@@ -75,7 +75,7 @@ Quickstart Tutorials: [AWS Spot honeypot lab](docs/tutorials/aws-spot-honeypot-l
 ```
 
 ```
-  [ BASIC ]  passive intel · Nmap NSE · 35 protocol engines (TCP + UDP) · up to 3 strategies each
+  [ BASIC ]  passive intel · Nmap NSE · 36 protocol engines (TCP + UDP) · up to 3 strategies each
   [ DEEP  ]  shell semantics · OS coherence · HASSH · TCP stack · FSM fuzz
              · co-tenancy buffet detect · latency · latency-under-load · egress bait
              (flag: --deep · more intrusive · same authorization rules)
@@ -238,8 +238,8 @@ score/scoped formulas, fidelity, and the per-protocol matrix. See [`docs/SCORING
 ```
 
 The protocol table’s **Strategies** column counts active basic axes per face (up to
-**3**; **91** slots total). **Indicators** is the number of scored tells in that
-engine (**284** basic protocol tells; `--deep` adds 27 `deep.*` — see [`docs/DEEP.md`](docs/DEEP.md)). Shodan and co-tenancy are host-level. Co-tenancy will not
+**3**; **94** slots total). **Indicators** is the number of scored tells in that
+engine (**290** basic protocol tells; `--deep` adds 27 `deep.*` — see [`docs/DEEP.md`](docs/DEEP.md)). Shodan and co-tenancy are host-level. Co-tenancy will not
 fire alone on multi-lure research stacks.
 
 ---
@@ -314,6 +314,7 @@ fire alone on multi-lure research stacks.
 | Memcached | TCP | 11211 · 21211 | 3 | 13 | [MEMCACHED](docs/strategies/memcached/) |
 | SIP | UDP→TCP | 5060 · 5060 | 3 | 5 | [SIP](docs/strategies/sip/) |
 | PPTP | TCP | 1723 · 11723 | 3 | 5 | [PPTP](docs/strategies/pptp/) |
+| BGP | TCP | 179 · 1179 | 3 | 6 | [BGP](docs/strategies/bgp/) |
 | SNMP | UDP | 161 · 1161 | 2 | 10 | [SNMP](docs/strategies/snmp/) |
 | DNS | UDP+TCP | 53 · 15353 | 3 | 16 | [DNS](docs/strategies/dns/) |
 | NTP | UDP | 123 · 1123 | 3 | 11 | [NTP](docs/strategies/ntp/) |
@@ -327,7 +328,7 @@ fire alone on multi-lure research stacks.
 
 Implicit-TLS faces reuse their cleartext engines over TLS: **IMAPS** 993 · 1993
 (imap) and **POP3S** 995 · 1995 (pop3, incl. the pre-TLS plaintext-banner tell).
-**SOCKS4/5** is new in this release (**DHCP**, **NetBIOS**, **Syslog**, and
+**BGP** is new in this release (**SOCKS4/5**, **DHCP**, **NetBIOS**, **Syslog**, and
 **Modbus TCP** shipped earlier; SNMP / DNS / NTP / TFTP / SSDP before that).
 
 See [`docs/strategies/`](docs/strategies/) for per-protocol strategy guides and

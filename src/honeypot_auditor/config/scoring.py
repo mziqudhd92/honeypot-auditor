@@ -367,6 +367,21 @@ PROTOCOL_STRATEGIES: dict[str, dict[str, str]] = {
             "accept · stock lure tokens"
         ),
     },
+    "bgp": {
+        "arbitrary_auth": (
+            "dual entropy-varied OPEN (distinct AS + TEST-NET BGP Identifier) "
+            "both answered with peer OPEN (open-peer façade; gated)"
+        ),
+        "state_nonpersist": (
+            "bitwise-identical peer OPEN bodies across reconnects "
+            "(folded into open_facade when dual OPEN already scored)"
+        ),
+        "static_signature": (
+            "BGP framing · OPEN version ≠ 4 / stock lure · malformed length "
+            "answered with OPEN/KEEPALIVE instead of NOTIFICATION · silent "
+            "TCP accept"
+        ),
+    },
 }
 
 DEEP_WEIGHTS: dict[str, float] = {

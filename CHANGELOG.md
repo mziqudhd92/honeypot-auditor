@@ -6,6 +6,15 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added
+
+- **BGP** on TCP/179 (lab 1179): OPEN framing, version façade / stock lure,
+  dual OPEN open-peer façade (gated), OPEN freeze de-dupe, malformed-length
+  NOTIFICATION stub, silent accept. Never sends UPDATE. See
+  `docs/strategies/bgp/`.
+- Syslog strategy guide polish (safe-mode, code map, TCP stub) and registry
+  tests; inventory now **36** engines · **94** slots · **290** indicators.
+
 ### Changed
 
 - Declare Production/Stable in Python package metadata and test every advertised

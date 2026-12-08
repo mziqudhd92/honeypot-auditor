@@ -7,17 +7,23 @@ the tell is *any* answer where the RFC mandates silence.
 
 ## Strategies
 
+Syslog activates **one** basic scoring strategy
+(`PROTOCOL_STRATEGIES["syslog"]`):
+
 | Strategy | Axis |
 |----------|------|
 | **static_signature** | Reply on the ack-less UDP channel (RFC 5426 violation) |
 | **static_signature** | Reply/echo on the TCP framing channel (RFC 6587 violation) |
 
+`arbitrary_auth` and `state_nonpersist` are empty for Syslog (no auth / no
+session state on the fire-and-forget channel).
+
 ## Indicators
 
-| ID | Trigger |
-|----|---------|
-| `syslog.unexpected_reply` | RFC 3164 / RFC 5424 datagrams drew a UDP reply |
-| `syslog.tcp_reply` | Well-formed TCP frame drew a reply or echo |
+| ID | Category | Fidelity | Corroboration | Trigger |
+|----|----------|----------|---------------|---------|
+| `syslog.unexpected_reply` | static_signature | medium | no | RFC 3164 / RFC 5424 datagrams drew a UDP reply |
+| `syslog.tcp_reply` | static_signature | medium | no | Well-formed TCP frame drew a reply or echo |
 
 A silent open port is honest syslog and does not score. A syslog honeypot that
 "acknowledges" messages (deception frameworks that want to look interactive)
@@ -34,4 +40,38 @@ one RFC 6587 TCP frame). No floods, no log injection patterns.
 |------|------|
 | 514/udp | Production syslog (RFC 5426) |
 | 514/tcp | Production syslog over TCP (RFC 6587) |
-| 10514/udp | Lab |
+| 10514/udp · 10514/tcp | Lab |
+
+## Probe flow
+
+```text
+UDP RFC 3164 line ──► unexpected_reply if any datagram returns
+UDP RFC 5424 line ──► same
+TCP RFC 6587 frame ──► tcp_reply if any bytes return
+        │
+        └─ safe-mode ──► TCP half skipped; UDP still probed
+```
+
+## Safe mode
+
+`--safe-mode`: TCP framing probe is skipped; UDP silence checks still run
+(fire-and-forget datagrams are non-destructive).
+
+## Spec references
+
+- [RFC 3164 — BSD syslog](https://www.rfc-editor.org/rfc/rfc3164.html)
+- [RFC 5424 — The Syslog Protocol](https://www.rfc-editor.org/rfc/rfc5424.html)
+- [RFC 5426 — Transmission of Syslog Messages over UDP](https://www.rfc-editor.org/rfc/rfc5426.html)
+- [RFC 6587 — Transmission of Syslog Messages over TCP](https://www.rfc-editor.org/rfc/rfc6587.html)
+- IANA: 514/udp · 514/tcp syslog
+
+## Code map (for auditors)
+
+| Piece | Path |
+|-------|------|
+| Probe engine | [`src/honeypot_auditor/probes/udp/syslog.py`](../../../src/honeypot_auditor/probes/udp/syslog.py) |
+| Tests | [`tests/test_syslog.py`](../../../tests/test_syslog.py) |
+| Strategy axes | `PROTOCOL_STRATEGIES["syslog"]` in [`config/scoring.py`](../../../src/honeypot_auditor/config/scoring.py) |
+| Transport | UDP + TCP |
+
+Review order: axes catalog → probe indicators → tests.

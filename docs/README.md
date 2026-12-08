@@ -20,9 +20,9 @@ Site: https://mziqudhd92.github.io/honeypot-auditor/
 
 | Metric | Value | Source of truth |
 |--------|------:|-----------------|
-| Protocol engines | **35** | `PROBE_BY_PROTOCOL` / `PROTOCOL_STRATEGIES` |
-| Active strategy axes | **91** | Non-empty strings in `PROTOCOL_STRATEGIES` |
-| Basic scored indicators | **284** | Engine table **282** + 2 C2 HTTP tells ([`strategies/`](strategies/), [`c2-decoy/`](strategies/c2-decoy/)) |
+| Protocol engines | **36** | `PROBE_BY_PROTOCOL` / `PROTOCOL_STRATEGIES` |
+| Active strategy axes | **94** | Non-empty strings in `PROTOCOL_STRATEGIES` |
+| Basic scored indicators | **290** | Engine table **288** + 2 C2 HTTP tells ([`strategies/`](strategies/), [`c2-decoy/`](strategies/c2-decoy/)) |
 | Deep-mode indicators | **27** `deep.*` | [`DEEP.md`](DEEP.md) / `probes/deep/` (+ related `tls.*`) |
 | Report formats | `json` · `sarif` · `html` · `csv` · `markdown` · `stix` · `misp` | `--format` / [`EXPORTS.md`](EXPORTS.md) |
 

@@ -42,6 +42,7 @@ PORT_PRESET_IANA: dict[str, int] = {
     "syslog": 514,
     "modbus": 502,
     "socks": 1080,
+    "bgp": 179,
 }
 
 PORT_PRESET_DOCKER_RESEARCH: dict[str, int] = {
@@ -80,6 +81,7 @@ PORT_PRESET_DOCKER_RESEARCH: dict[str, int] = {
     "syslog": 10514,  # lab Syslog (UDP), pairs with IANA 514
     "modbus": 1502,  # lab Modbus TCP, pairs with IANA 502
     "socks": 11080,  # lab SOCKS4/5, pairs with IANA 1080
+    "bgp": 1179,  # lab BGP, pairs with IANA 179
 }
 
 PORT_PRESETS: dict[str, dict[str, int]] = {
@@ -122,6 +124,10 @@ _EXTRA_PORT_PROTOCOLS: dict[int, str] = {
     16443: "kubernetes",  # lab Kubernetes API server (TLS)
     1723: "pptp",
     11723: "pptp",  # lab PPTP control channel
+    179: "bgp",
+    1179: "bgp",  # lab BGP, pairs with IANA 179
+    514: "syslog",
+    10514: "syslog",  # lab Syslog (UDP+TCP), pairs with IANA 514
 }
 
 

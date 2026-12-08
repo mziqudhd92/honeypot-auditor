@@ -5,7 +5,10 @@ from __future__ import annotations
 from unittest.mock import patch
 
 import honeypot_auditor.probes.udp.syslog as syslog
+from honeypot_auditor.config import PORT_PRESET_IANA, PROTOCOL_STRATEGIES
 from honeypot_auditor.netutil import UdpExchange
+from honeypot_auditor.probes import PROBE_BY_PROTOCOL
+from honeypot_auditor.probes.udp import discover_udp_engines
 
 
 class _FakeTcpSock:
@@ -30,6 +33,18 @@ def _exchange(data: bytes = b"", error: str = "") -> UdpExchange:
     return UdpExchange(data=data, peer_host="127.0.0.1", peer_port=514, rtt_ms=0.5, error=error)
 
 
+def test_syslog_registry_and_ports():
+    assert "syslog" in PROBE_BY_PROTOCOL
+    assert PROBE_BY_PROTOCOL["syslog"] is syslog.probe_syslog
+    assert "syslog" in PROTOCOL_STRATEGIES
+    assert PORT_PRESET_IANA["syslog"] == 514
+    assert any(e.name == "syslog" for e in discover_udp_engines())
+    row = PROTOCOL_STRATEGIES["syslog"]
+    assert row["static_signature"]
+    assert not row["arbitrary_auth"]
+    assert not row["state_nonpersist"]
+
+
 def test_syslog_silent_channel_is_clean():
     with patch.object(syslog, "udp_exchange", return_value=_exchange()):
         inds = syslog.probe_syslog("127.0.0.1", 514)
@@ -37,6 +52,19 @@ def test_syslog_silent_channel_is_clean():
     assert not any(i.triggered for i in inds)
     assert "silent" in by_id["syslog.unexpected_reply"].detail
     assert not by_id["syslog.tcp_reply"].triggered
+
+
+def test_syslog_safe_mode_skips_tcp_only():
+    sock = _FakeTcpSock(lambda size: b"should-not-send")
+    with (
+        patch.object(syslog, "udp_exchange", return_value=_exchange()),
+        patch.object(syslog, "create_connection", return_value=sock),
+        patch.object(syslog, "is_safe_mode", return_value=True),
+    ):
+        inds = syslog.probe_syslog("127.0.0.1", 514)
+    by_id = {i.id: i for i in inds}
+    assert by_id["syslog.tcp_reply"].skipped
+    assert not sock.sent
 
 
 def test_syslog_udp_reply_is_a_tell():
