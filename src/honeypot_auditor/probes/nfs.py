@@ -184,7 +184,9 @@ def build_prog_mismatch_reply(*, xid: int, low: int = NFS_V4, high: int = NFS_V4
 def parse_rpc_reply(data: bytes) -> RpcReply | None:
     """Parse a record-marked RPC REPLY; return None if framing is invalid."""
     body, err = unpack_record(data)
-    if err and not body:
+    # Incomplete / multi-fragment / oversize records are framing faults — never
+    # treat a truncated fragment as a successful REPLY (partial XDR is unsafe).
+    if err or not body:
         return None
     if len(body) < 12:
         return None
@@ -194,15 +196,13 @@ def parse_rpc_reply(data: bytes) -> RpcReply | None:
     if reply_stat != MSG_ACCEPTED:
         return RpcReply(xid=xid, reply_stat=reply_stat, accept_stat=None, raw_body=body)
     # verf + accept_stat
-    if len(body) < 24:
+    if len(body) < 20:
         return None
     _flavor, verf_len = struct.unpack("!II", body[12:20])
-    if verf_len > 400 or 20 + verf_len + 4 > len(body):
+    if verf_len > 400:
         return None
-    pos = 20 + verf_len
-    # XDR pads opaque to 4-byte boundary
     pad = (4 - (verf_len % 4)) % 4
-    pos += pad
+    pos = 20 + verf_len + pad
     if pos + 4 > len(body):
         return None
     accept_stat = struct.unpack("!I", body[pos : pos + 4])[0]
@@ -333,17 +333,18 @@ def probe_nfs(host: str, port: int) -> list[Indicator]:
                 )
             elif spec[0] == "nfs.stock_payload":
                 stock = _stock_hit(base_raw)
+                stock_hit = bool(stock)
                 out.append(
                     _ind(
                         spec,
-                        triggered=bool(stock),
+                        triggered=stock_hit,
                         detail=(
                             f"stock lure token {stock!r} in non-RPC reply"
-                            if stock
+                            if stock_hit
                             else "no stock lure token"
                         ),
                         evidence=evidence,
-                        requires_corroboration=True,
+                        requires_corroboration=stock_hit,
                         fidelity="medium",
                     )
                 )
@@ -400,11 +401,9 @@ def probe_nfs(host: str, port: int) -> list[Indicator]:
     )
 
     # --- dual non-NFS programs both SUCCESS (gated) ---
-    prog_a, _msg_a, err_a, _ = _tcp_null(host, port, prog=PORTMAP_PROGRAM)
+    prog_a_raw, parsed_a, err_a, _ = _tcp_null(host, port, prog=PORTMAP_PROGRAM)
     jittered_reconnect_pause()
-    prog_b, _msg_b, err_b, _ = _tcp_null(host, port, prog=MOUNT_PROGRAM)
-    parsed_a = parse_rpc_reply(prog_a) if prog_a else None
-    parsed_b = parse_rpc_reply(prog_b) if prog_b else None
+    prog_b_raw, parsed_b, err_b, _ = _tcp_null(host, port, prog=MOUNT_PROGRAM)
     prog_success = (
         parsed_a is not None
         and parsed_a.reply_stat == MSG_ACCEPTED
@@ -413,44 +412,56 @@ def probe_nfs(host: str, port: int) -> list[Indicator]:
         and parsed_b.reply_stat == MSG_ACCEPTED
         and parsed_b.accept_stat == ACCEPT_SUCCESS
     )
-    prog_skipped = not prog_a and not prog_b and bool(err_a or err_b)
+    prog_skipped = not prog_a_raw and not prog_b_raw and bool(err_a or err_b)
     prog_detail = (
         "portmap(100000) and mountd(100005) NULL both returned SUCCESS on 2049"
         if prog_success
         else "non-NFS programs were not both accepted as SUCCESS"
     )
 
-    # --- XID freeze / reply clone ---
+    # --- XID freeze / reply clone (also catch baseline non-echo) ---
+    freeze_hit = False
+    freeze_detail = "XID freeze not evaluated"
+    freeze_skipped = False
+    assert base_msg is not None
+    if base_msg.xid != base_xid:
+        freeze_hit = True
+        freeze_detail = (
+            f"baseline reply XID {base_msg.xid} did not echo request XID {base_xid}"
+        )
+
     xid_b = (base_xid + 0x11111111) & 0xFFFFFFFF
     if xid_b == base_xid:
         xid_b = (base_xid + 1) & 0xFFFFFFFF
     jittered_reconnect_pause()
     clone_raw, clone_msg, clone_err, sent_xid = _tcp_null(host, port, xid=xid_b)
-    freeze_skipped = not clone_raw and bool(clone_err)
-    freeze_hit = False
-    freeze_detail = "XID freeze not evaluated"
-    if base_raw and clone_raw and sent_xid != base_xid:
-        # Compare RPC bodies (strip RM) so length headers alone do not mask clones.
-        body_a, _ = unpack_record(base_raw)
-        body_b, _ = unpack_record(clone_raw)
-        if body_a and body_b and body_a == body_b:
-            freeze_hit = True
-            freeze_detail = (
-                "two NFSv4 NULL calls with distinct XIDs received bitwise-identical "
-                "RPC bodies (XID not refreshed)"
-            )
-        elif clone_msg is not None and clone_msg.xid != sent_xid:
-            freeze_hit = True
-            freeze_detail = f"reply XID {clone_msg.xid} did not echo request XID {sent_xid}"
-        else:
-            freeze_detail = "distinct XIDs produced distinct RPC replies (ok)"
-    elif clone_err:
-        freeze_skipped = True
-        freeze_detail = clone_err or "no second NULL reply (inconclusive)"
+    if not freeze_hit:
+        if not clone_raw and bool(clone_err):
+            freeze_skipped = True
+            freeze_detail = clone_err or "no second NULL reply (inconclusive)"
+        elif base_raw and clone_raw and sent_xid != base_xid:
+            # Compare complete RPC bodies only (reject incomplete fragments).
+            body_a, err_a_body = unpack_record(base_raw)
+            body_b, err_b_body = unpack_record(clone_raw)
+            if not err_a_body and not err_b_body and body_a and body_b and body_a == body_b:
+                freeze_hit = True
+                freeze_detail = (
+                    "two NFSv4 NULL calls with distinct XIDs received bitwise-identical "
+                    "RPC bodies (XID not refreshed)"
+                )
+            elif clone_msg is not None and clone_msg.xid != sent_xid:
+                freeze_hit = True
+                freeze_detail = (
+                    f"reply XID {clone_msg.xid} did not echo request XID {sent_xid}"
+                )
+            else:
+                freeze_detail = "distinct XIDs produced distinct RPC replies (ok)"
+        elif clone_err:
+            freeze_skipped = True
+            freeze_detail = clone_err or "no second NULL reply (inconclusive)"
 
     stock = _stock_hit(base_raw)
     stock_hit = bool(stock)
-    stock_requires = True  # lure text alone is weak on binary RPC
 
     return [
         _ind(
@@ -472,7 +483,7 @@ def probe_nfs(host: str, port: int) -> list[Indicator]:
             _spec("nfs.program_facade"),
             triggered=prog_success,
             detail=prog_detail,
-            evidence=f"a={prog_a[:40].hex()} b={prog_b[:40].hex()}",
+            evidence=f"a={prog_a_raw[:40].hex()} b={prog_b_raw[:40].hex()}",
             skipped=prog_skipped,
             skip_reason="; ".join(x for x in (err_a, err_b) if x),
             fidelity="medium",
@@ -487,8 +498,8 @@ def probe_nfs(host: str, port: int) -> list[Indicator]:
                 if clone_raw
                 else evidence
             ),
-            skipped=freeze_skipped,
-            skip_reason=freeze_detail if freeze_skipped else "",
+            skipped=freeze_skipped and not freeze_hit,
+            skip_reason=freeze_detail if (freeze_skipped and not freeze_hit) else "",
             fidelity="high" if freeze_hit else "medium",
         ),
         _ind(
@@ -502,7 +513,8 @@ def probe_nfs(host: str, port: int) -> list[Indicator]:
             triggered=stock_hit,
             detail=(f"matched lure {stock!r}" if stock_hit else "no stock lure token"),
             evidence=stock or evidence,
-            requires_corroboration=stock_requires if stock_hit else False,
+            # lure text alone is weak on binary RPC — gate only when hit
+            requires_corroboration=stock_hit,
             fidelity="medium",
         ),
     ]

@@ -166,6 +166,48 @@ def test_nfs_safe_mode_framing_only():
     assert by_id["nfs.version_facade"].skipped
 
 
+def test_nfs_incomplete_record_is_framing():
+    """Truncated RM fragment must not parse as a valid REPLY (FP guard)."""
+    full = _success(0xAABBCCDD)
+    truncated = full[:-1]
+    assert nfs.unpack_record(truncated)[1]
+    assert nfs.parse_rpc_reply(truncated) is None
+    with patch.object(nfs, "tcp_transact", return_value=(truncated, "")):
+        inds = nfs.probe_nfs("127.0.0.1", 2049)
+    by_id = {i.id: i for i in inds}
+    assert by_id["nfs.framing"].triggered
+    assert by_id["nfs.program_facade"].skipped
+    assert by_id["nfs.xid_freeze"].skipped
+
+
+def test_nfs_baseline_xid_mismatch():
+    """Reply XID that never echoes the request must fire xid_freeze."""
+
+    def _xor_xid(payload: bytes) -> tuple[bytes, str]:
+        xid = _extract_xid(payload)
+        return _success(xid ^ 0xFFFFFFFF), ""
+
+    script = _ScriptedTCP(_xor_xid)
+    with (
+        patch.object(nfs, "tcp_transact", script),
+        patch.object(nfs, "jittered_reconnect_pause", return_value=0.0),
+    ):
+        inds = nfs.probe_nfs("127.0.0.1", 2049)
+    by_id = {i.id: i for i in inds}
+    assert by_id["nfs.xid_freeze"].triggered
+    assert "baseline reply XID" in by_id["nfs.xid_freeze"].detail
+    assert not by_id["nfs.xid_freeze"].skipped
+
+
+def test_nfs_stock_corroboration_only_on_hit():
+    with patch.object(nfs, "tcp_transact", return_value=(b"random binary junk", "")):
+        inds = nfs.probe_nfs("127.0.0.1", 2049)
+    by_id = {i.id: i for i in inds}
+    assert by_id["nfs.framing"].triggered
+    assert not by_id["nfs.stock_payload"].triggered
+    assert not by_id["nfs.stock_payload"].requires_corroboration
+
+
 def test_nfs_ports_in_both_preset():
     from honeypot_auditor.config import probe_port_map, protocol_for_port
 
