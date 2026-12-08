@@ -31,7 +31,7 @@ from honeypot_auditor.probes.common import (
 )
 from honeypot_auditor.proxy_transport import create_connection
 from honeypot_auditor.redact import redact
-from honeypot_auditor.settings import settings
+from honeypot_auditor.settings import get_settings
 
 
 def _evidence_hex(data: bytes, limit: int = 128) -> str:
@@ -297,7 +297,7 @@ def _socks_session(
     establishment succeeded (so a later reset is not a closed-port skip).
     """
     if timeout is None:
-        timeout = settings.timeout_seconds
+        timeout = get_settings().timeout_seconds
     if deadline is None:
         deadline = time.monotonic() + max(0.05, float(timeout))
     remaining = max(0.05, deadline - time.monotonic())
@@ -416,7 +416,7 @@ class _Budget:
         return self.remaining() <= 0.05
 
     def session_timeout(self) -> float:
-        return max(0.05, min(float(settings.timeout_seconds), self.remaining()))
+        return max(0.05, min(float(get_settings().timeout_seconds), self.remaining()))
 
 
 def _session(

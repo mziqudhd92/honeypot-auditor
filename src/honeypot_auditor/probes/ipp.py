@@ -39,7 +39,7 @@ from honeypot_auditor.probes.common import (
     skip_suite,
 )
 from honeypot_auditor.proxy_transport import create_tls_connection
-from honeypot_auditor.settings import settings
+from honeypot_auditor.settings import get_settings
 
 _IPP_SKIP = (
     (
@@ -201,12 +201,14 @@ def _recv_all(sock, timeout: float, max_bytes: int = 65535) -> bytes:
 
 def _transact(host: str, port: int, payload: bytes, *, tls: bool) -> tuple[bytes, str]:
     if not tls:
-        return tcp_transact(host, port, payload, recv_first=False, timeout=settings.timeout_seconds)
+        return tcp_transact(
+            host, port, payload, recv_first=False, timeout=get_settings().timeout_seconds
+        )
     try:
-        with closing(create_tls_connection(host, port, settings.timeout_seconds)) as sock:
+        with closing(create_tls_connection(host, port, get_settings().timeout_seconds)) as sock:
             if payload:
                 sock.sendall(payload)
-            return _recv_all(sock, settings.timeout_seconds), ""
+            return _recv_all(sock, get_settings().timeout_seconds), ""
     except (OSError, ImportError) as exc:
         return b"", str(exc)
 

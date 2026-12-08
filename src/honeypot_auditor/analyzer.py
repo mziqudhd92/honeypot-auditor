@@ -728,6 +728,7 @@ def build_report(
     started_at: str,
     finished_at: str,
     deep: bool = False,
+    safe_mode: bool = False,
     capabilities: dict[str, bool] | None = None,
     capability_warnings: list[str] | None = None,
 ) -> AuditReport:
@@ -829,4 +830,6 @@ def build_report(
         score_breakdown=score_breakdown,
         scoped_score=scoped_score,
         observables=collect_observables(indicators),
+        deep=deep,
+        safe_mode=safe_mode,
     )

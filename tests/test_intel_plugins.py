@@ -7,7 +7,8 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from honeypot_auditor.cli import _parse_intel_keys, _probe_jobs, build_parser
+from honeypot_auditor.cli import build_parser
+from honeypot_auditor.engine import _parse_intel_keys, _probe_jobs
 from honeypot_auditor.models import Indicator
 from honeypot_auditor.plugins import intel
 from honeypot_auditor.settings import settings
@@ -116,10 +117,10 @@ def test_probe_jobs_runs_selected_provider_once():
     settings.osint_only = True
     try:
         with (
-            patch("honeypot_auditor.cli.shodan_lookup", return_value=[]),
-            patch("honeypot_auditor.cli.run_intel_provider", return_value=_finding()) as run,
+            patch("honeypot_auditor.engine.shodan_lookup", return_value=[]),
+            patch("honeypot_auditor.engine.run_intel_provider", return_value=_finding()) as run,
         ):
-            jobs = _probe_jobs("203.0.113.10", {}, args, include_shodan=True)
+            jobs, _ = _probe_jobs("203.0.113.10", {}, args, include_shodan=True)
     finally:
         settings.osint_only = old_osint
     assert [name for name, _ in jobs] == ["intel:example"]
@@ -135,8 +136,8 @@ def test_probe_jobs_runs_shodan_when_key_present():
     old_osint = settings.osint_only
     settings.osint_only = True
     try:
-        with patch("honeypot_auditor.cli.shodan_lookup", return_value=[]) as shodan:
-            jobs = _probe_jobs("203.0.113.10", {}, args, include_shodan=True)
+        with patch("honeypot_auditor.engine.shodan_lookup", return_value=[]) as shodan:
+            jobs, _ = _probe_jobs("203.0.113.10", {}, args, include_shodan=True)
     finally:
         settings.osint_only = old_osint
     shodan.assert_called_once_with("203.0.113.10", "secret")
@@ -149,17 +150,17 @@ def test_probe_jobs_runs_intel_without_shodan_gate():
         ["--target", "203.0.113.10", "--intel-provider", "example", "--osint-only"]
     )
     with (
-        patch("honeypot_auditor.cli.shodan_lookup") as shodan,
-        patch("honeypot_auditor.cli.run_intel_provider", return_value=_finding()) as run,
+        patch("honeypot_auditor.engine.shodan_lookup") as shodan,
+        patch("honeypot_auditor.engine.run_intel_provider", return_value=_finding()) as run,
     ):
-        jobs = _probe_jobs("203.0.113.10", {}, args, include_shodan=False)
+        jobs, _ = _probe_jobs("203.0.113.10", {}, args, include_shodan=False)
     shodan.assert_not_called()
     run.assert_called_once_with("example", "203.0.113.10", None)
     assert [name for name, _ in jobs] == ["intel:example"]
 
 
 def test_intel_key_prefers_environment_over_argv(monkeypatch):
-    from honeypot_auditor.cli import _intel_key
+    from honeypot_auditor.engine import _intel_key
 
     monkeypatch.setenv("HONEYPOT_AUDITOR_INTEL_EXAMPLE_KEY", "from-env")
     assert _intel_key("example", {"example": "from-argv"}) == "from-env"

@@ -142,6 +142,9 @@ class AuditReport:
     scoped_score: float | None = None
     # CTI fingerprints lifted from indicator evidence (HASSH/JA3S/JA4S/cert/NTLM).
     observables: dict = field(default_factory=dict)
+    # Effective settings used for scoring and follow-up address families.
+    deep: bool = False
+    safe_mode: bool = False
 
     def triggered(self) -> list[Indicator]:
         return [i for i in self.indicators if i.triggered and not i.skipped and not i.suppressed]

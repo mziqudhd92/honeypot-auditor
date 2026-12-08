@@ -23,7 +23,7 @@ from honeypot_auditor.config import (
     protocol_by_port,
 )
 from honeypot_auditor.models import Indicator, optional_import, skipped_indicator
-from honeypot_auditor.settings import settings
+from honeypot_auditor.settings import get_settings
 
 
 def _open_tcp_ports(host: str, ports: list[int], timeout: float) -> list[int]:
@@ -229,7 +229,7 @@ def nmap_scan(
         ]
 
     port_list = sorted(all_tcp_ports(ports))
-    open_ports = _open_tcp_ports(ip, port_list, min(2.0, settings.timeout_seconds))
+    open_ports = _open_tcp_ports(ip, port_list, min(2.0, get_settings().timeout_seconds))
     if not open_ports:
         return [
             skipped_indicator(
@@ -358,7 +358,7 @@ def _http_get(url: str, params: dict) -> tuple[str, str]:
         with allowlisted_urlopen(  # nosec B310  # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
             req,
             allowed_hosts=frozenset({"api.shodan.io"}),
-            timeout=settings.timeout_seconds,
+            timeout=get_settings().timeout_seconds,
         ) as resp:
             body = resp.read().decode("utf-8", "replace")
             if resp.status >= 400:

@@ -154,7 +154,7 @@ def test_shodan_history_flag_schedules_without_key():
     """--shodan-history alone must surface the no-API-key skip, not a silent no-op."""
     import argparse
 
-    from honeypot_auditor.cli import _probe_jobs
+    from honeypot_auditor.engine import _probe_jobs
     from honeypot_auditor.settings import settings
 
     args = argparse.Namespace(
@@ -177,7 +177,7 @@ def test_shodan_history_flag_schedules_without_key():
     settings.passive_first_confirm = False
     settings.safe_mode = True
     try:
-        jobs = _probe_jobs("203.0.113.10", {"ssh": [22]}, args, include_shodan=True)
+        jobs, _ = _probe_jobs("203.0.113.10", {"ssh": [22]}, args, include_shodan=True)
         assert any(name == "shodan" for name, _ in jobs)
         inds = dict(jobs)["shodan"]()
         assert any(i.id == "shodan.sudden_buffet" and i.skipped for i in inds)

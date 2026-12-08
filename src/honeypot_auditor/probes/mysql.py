@@ -107,9 +107,9 @@ def _mysql_ssl_drop_probe(host: str, port: int) -> tuple[bool, str, str, bool]:
     """Return (triggered, detail, evidence, skipped). Silent close after CLIENT_SSL is the tell."""
     import socket
 
-    from honeypot_auditor.settings import settings
+    from honeypot_auditor.settings import get_settings
 
-    timeout = settings.timeout_seconds
+    timeout = get_settings().timeout_seconds
     try:
         with socket.create_connection((host, port), timeout=timeout) as sock:
             sock.settimeout(timeout)

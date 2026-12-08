@@ -16,7 +16,7 @@ from honeypot_auditor.hassh import (
 )
 from honeypot_auditor.models import Indicator, skipped_indicator
 from honeypot_auditor.netutil import closed_reason, tcp_transact
-from honeypot_auditor.settings import ProbeProfile, settings
+from honeypot_auditor.settings import ProbeProfile, get_settings
 from honeypot_auditor.tls_fingerprint import (
     compute_ja3s,
     compute_ja4s,
@@ -35,7 +35,7 @@ def probe_hassh(host: str, port: int) -> list[Indicator]:
         port,
         payload,
         recv_first=True,
-        timeout=max(4.0, settings.timeout_seconds),
+        timeout=max(4.0, get_settings().timeout_seconds),
         max_bytes=16384,
     )
     if err and not raw:
@@ -126,7 +126,7 @@ def _parse_synack_options(resp) -> str:
 def probe_tcp_stack(host: str, port: int, claimed_os: str = "linux") -> list[Indicator]:
     """SYN-less stack hints via socket connect + optional SYN-ACK option order."""
     try:
-        with socket.create_connection((host, port), timeout=settings.timeout_seconds) as sock:
+        with socket.create_connection((host, port), timeout=get_settings().timeout_seconds) as sock:
             sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
             _ = sock.getsockname()
     except OSError as exc:
@@ -144,7 +144,7 @@ def probe_tcp_stack(host: str, port: int, claimed_os: str = "linux") -> list[Ind
     ttl_hint = ""
     window_hint = ""
     synack_opts = ""
-    caps = settings.capabilities
+    caps = get_settings().capabilities
     raw_ok = getattr(caps, "raw_sockets", False) if caps else False
 
     if raw_ok:
@@ -154,7 +154,7 @@ def probe_tcp_stack(host: str, port: int, claimed_os: str = "linux") -> list[Ind
             TCP = scapy.TCP
             sr1 = scapy.sr1
             pkt = IP(dst=host) / TCP(dport=port, flags="S")
-            resp = sr1(pkt, timeout=settings.timeout_seconds, verbose=0)
+            resp = sr1(pkt, timeout=get_settings().timeout_seconds, verbose=0)
             if resp is not None:
                 ttl_hint = str(getattr(resp, "ttl", ""))
                 window_hint = str(getattr(getattr(resp, "payload", None), "window", ""))
@@ -224,7 +224,7 @@ def _stdlib_cert_peek(host: str, port: int) -> tuple[str, tuple | None, tuple | 
     cipher1 = None
     cipher2 = None
     version = ""
-    with socket.create_connection((host, port), timeout=settings.timeout_seconds) as sock:
+    with socket.create_connection((host, port), timeout=get_settings().timeout_seconds) as sock:
         with ctx.wrap_socket(sock, server_hostname=host) as tls:
             cipher1 = tls.cipher()
             version = tls.version()
@@ -232,7 +232,7 @@ def _stdlib_cert_peek(host: str, port: int) -> tuple[str, tuple | None, tuple | 
                 cert_text = ssl.get_server_certificate((host, port))
             except Exception:
                 cert_text = str(tls.getpeercert() or "")
-    with socket.create_connection((host, port), timeout=settings.timeout_seconds) as sock2:
+    with socket.create_connection((host, port), timeout=get_settings().timeout_seconds) as sock2:
         with ctx.wrap_socket(sock2, server_hostname=host) as tls2:
             cipher2 = tls2.cipher()
     return cert_text, cipher1, cipher2, version
@@ -240,12 +240,12 @@ def _stdlib_cert_peek(host: str, port: int) -> tuple[str, tuple | None, tuple | 
 
 def probe_tls_stack(host: str, port: int) -> list[Indicator]:
     """Fixed ClientHello → JA3S/JA4S lure match + cert/cipher stability."""
-    blend = settings.profile == ProbeProfile.BLEND
-    seed = settings.seed
+    blend = get_settings().profile == ProbeProfile.BLEND
+    seed = get_settings().seed
     raw, err = tls_handshake(
         host,
         port,
-        timeout=settings.timeout_seconds,
+        timeout=get_settings().timeout_seconds,
         seed=seed,
         blend=blend,
     )
@@ -266,7 +266,7 @@ def probe_tls_stack(host: str, port: int) -> list[Indicator]:
                 ja4s = compute_ja4s(parsed)
             else:
                 ja3s = compute_ja3s(parsed)
-            if not blend and settings.profile == ProbeProfile.AUDIT:
+            if not blend and get_settings().profile == ProbeProfile.AUDIT:
                 lure_name, lure_kind = match_lure_profile(ja3s, ja4s)
 
     if err and not raw:
@@ -374,7 +374,7 @@ def probe_tls_wildcard_sni(host: str, port: int) -> list[Indicator]:
     from honeypot_auditor.config import WILDCARD_HOST
     from honeypot_auditor.proxy_transport import create_connection
 
-    if settings.safe_mode:
+    if get_settings().safe_mode:
         return [
             skipped_indicator(
                 "tls.wildcard_sni",
@@ -392,7 +392,7 @@ def probe_tls_wildcard_sni(host: str, port: int) -> list[Indicator]:
     handshake_ok = False
     tls = None
     try:
-        sock = create_connection(host, port, settings.timeout_seconds)
+        sock = create_connection(host, port, get_settings().timeout_seconds)
         tls = ctx.wrap_socket(sock, server_hostname=WILDCARD_HOST)
         handshake_ok = True
         try:
@@ -458,7 +458,7 @@ def probe_http2_settings(host: str, port: int) -> list[Indicator]:
     data = b""
     err = ""
     try:
-        sock = create_connection(host, port, settings.timeout_seconds)
+        sock = create_connection(host, port, get_settings().timeout_seconds)
         tls = ctx.wrap_socket(sock, server_hostname=host)
         if tls.selected_alpn_protocol() != "h2":
             tls.close()

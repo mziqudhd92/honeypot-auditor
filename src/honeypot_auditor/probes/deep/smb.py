@@ -7,7 +7,7 @@ from typing import Any
 
 from honeypot_auditor.config import match_smb_negotiate_deficit, match_smb_target_info_mismatch
 from honeypot_auditor.models import Indicator, skipped_indicator
-from honeypot_auditor.settings import settings
+from honeypot_auditor.settings import get_settings
 from honeypot_auditor.smbutil import capture_ntlm_challenge, optional_impacket, smb_negotiate_facts
 
 
@@ -55,7 +55,7 @@ def probe_smb_negotiate(host: str, port: int) -> list[Indicator]:
                 protocol="smb",
             )
         ]
-    facts = smb_negotiate_facts(host, port, timeout=max(1, int(settings.timeout_seconds)))
+    facts = smb_negotiate_facts(host, port, timeout=max(1, int(get_settings().timeout_seconds)))
     if facts.get("error") and not facts.get("dialect"):
         return [
             skipped_indicator(
@@ -92,7 +92,7 @@ def probe_smb_target_mismatch(host: str, port: int) -> list[Indicator]:
                 protocol="smb",
             )
         ]
-    meta = capture_ntlm_challenge(host, port, timeout=max(1, int(settings.timeout_seconds)))
+    meta = capture_ntlm_challenge(host, port, timeout=max(1, int(get_settings().timeout_seconds)))
     if not meta:
         return [
             skipped_indicator(

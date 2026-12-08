@@ -33,7 +33,7 @@ from honeypot_auditor.probes.common import (
     skip_suite,
 )
 from honeypot_auditor.proxy_transport import create_connection, create_tls_connection
-from honeypot_auditor.settings import settings
+from honeypot_auditor.settings import get_settings
 
 _K8S_SKIP = (
     (
@@ -123,7 +123,7 @@ _MAX_RECV = 65535
 
 
 def _open_socket(host: str, port: int):
-    timeout = settings.timeout_seconds
+    timeout = get_settings().timeout_seconds
     if int(port) in _TLS_PORTS:
         return create_tls_connection(host, port, timeout)
     return create_connection(host, port, timeout)
@@ -187,7 +187,7 @@ def _http_exchange(
     try:
         with _open_socket(host, port) as sock:
             sock.sendall(request)
-            raw = _recv_all(sock, settings.timeout_seconds)
+            raw = _recv_all(sock, get_settings().timeout_seconds)
     except (OSError, ImportError) as exc:
         return 0, {}, b"", closed_reason(str(exc))
     if not raw:

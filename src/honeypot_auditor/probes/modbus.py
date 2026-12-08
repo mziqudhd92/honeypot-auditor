@@ -22,7 +22,7 @@ from honeypot_auditor.models import Indicator
 from honeypot_auditor.netutil import closed_reason
 from honeypot_auditor.probes.common import is_safe_mode, skip_suite
 from honeypot_auditor.proxy_transport import create_connection
-from honeypot_auditor.settings import settings
+from honeypot_auditor.settings import get_settings
 
 _MODBUS_SKIP = (
     ("modbus.trnid_echo", "Modbus transaction ID is not echoed", "state_nonpersist"),
@@ -116,8 +116,8 @@ def probe_modbus(host: str, port: int) -> list[Indicator]:
     )
     wire = b""
     try:
-        with closing(create_connection(host, port, settings.timeout_seconds)) as sock:
-            sock.settimeout(settings.timeout_seconds)
+        with closing(create_connection(host, port, get_settings().timeout_seconds)) as sock:
+            sock.settimeout(get_settings().timeout_seconds)
             # One connection, sequential requests (Modbus TCP allows this safely).
             for req in (
                 _read_coils(trn_a, 1, quantity=8),  # valid baseline (TRN echo A)

@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import asyncio
+from threading import Event
 from unittest.mock import AsyncMock, patch
 
 import pytest
 
 from honeypot_auditor.engine import Auditor
 from honeypot_auditor.models import AuditReport
-from honeypot_auditor.settings import ProbeProfile
+from honeypot_auditor.settings import ProbeProfile, get_settings
 
 
 def test_auditor_run_async_mock():
@@ -56,3 +57,68 @@ def test_auditor_requires_auth_for_public():
     auditor = Auditor(target="8.8.8.8", confirm_authorized=False)
     with pytest.raises(PermissionError):
         auditor.run()
+
+
+def test_overlapping_auditors_keep_settings_in_probe_workers():
+    async def run():
+        loop = asyncio.get_running_loop()
+        first_started = asyncio.Event()
+        second_finished = Event()
+        seen = {}
+
+        def probe(host, port):
+            if host == "127.0.0.1":
+                loop.call_soon_threadsafe(first_started.set)
+                assert second_finished.wait(5)
+            options = get_settings()
+            seen[host] = (options.timeout_seconds, options.deep, options.profile, options.safe_mode)
+            if host == "127.0.0.2":
+                second_finished.set()
+            return []
+
+        with (
+            patch.dict("honeypot_auditor.engine.PROBE_BY_PROTOCOL", {"ssh": probe}, clear=True),
+            patch("honeypot_auditor.engine.run_deep_probes", return_value=[]),
+        ):
+            first = asyncio.create_task(
+                Auditor("127.0.0.1", extra_ports=["22"], timeout=1, deep=True).run_async()
+            )
+            await asyncio.wait_for(first_started.wait(), timeout=5)
+            second = await Auditor(
+                "127.0.0.2", extra_ports=["22"], timeout=4, safe_mode=True
+            ).run_async()
+            first_report = await first
+
+        assert seen == {
+            "127.0.0.1": (1, True, ProbeProfile.AUDIT, False),
+            "127.0.0.2": (4, False, ProbeProfile.SAFE, True),
+        }
+        assert any("deep=True" in note for note in first_report.notes)
+        assert any("deep=False" in note for note in second.notes)
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize(
+    ("fmt", "suffix"),
+    [
+        ("json", ".json"),
+        ("sarif", ".sarif"),
+        ("html", ".html"),
+        ("csv", ".csv"),
+        ("markdown", ".md"),
+        ("stix", ".stix.json"),
+        ("misp", ".misp.json"),
+    ],
+)
+def test_auditor_exports_selected_format(tmp_path, fmt, suffix):
+    report = AuditReport(
+        target="127.0.0.1",
+        resolved_ip="127.0.0.1",
+        score=0,
+        threat_level="Inconclusive",
+        category_hits={},
+    )
+    with patch("honeypot_auditor.engine._audit_host", new=AsyncMock(return_value=report)):
+        Auditor("127.0.0.1", output=str(tmp_path / "report.json"), output_format=fmt).run()
+    assert (tmp_path / f"report{suffix}").read_text(encoding="utf-8").strip()

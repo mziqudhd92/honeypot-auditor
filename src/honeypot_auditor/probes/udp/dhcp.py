@@ -25,7 +25,7 @@ from honeypot_auditor.models import Indicator
 from honeypot_auditor.netutil import closed_reason
 from honeypot_auditor.probes.common import skip_suite
 from honeypot_auditor.probes.udp._engine import UDPEngine
-from honeypot_auditor.settings import settings
+from honeypot_auditor.settings import get_settings
 
 _BOOTREPLY_OP = 2
 _MAGIC_COOKIE = b"\x63\x82\x53\x63"
@@ -123,7 +123,7 @@ def _dhcp_exchange_pair(host: str, port: int) -> tuple[bytes, int, bytes, int, s
     sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
     try:
         _bind_dhcp_client_port(sock)
-        sock.settimeout(settings.timeout_seconds)
+        sock.settimeout(get_settings().timeout_seconds)
         sock.sendto(_build_discover(xid_a, chaddr_a), (host, port))
         reply_a = b""
         try:

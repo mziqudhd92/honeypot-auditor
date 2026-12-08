@@ -26,7 +26,7 @@ def _clean_indicator(**kwargs) -> Indicator:
 def _stub_cli_probes(**overrides):
     stubs = {name: MagicMock(return_value=[]) for name in PROBE_BY_PROTOCOL}
     stubs.update(overrides)
-    return patch.dict("honeypot_auditor.cli.PROBE_BY_PROTOCOL", stubs, clear=True)
+    return patch.dict("honeypot_auditor.engine.PROBE_BY_PROTOCOL", stubs, clear=True)
 
 
 def test_parser_version():
@@ -114,11 +114,11 @@ def test_invalid_target():
     assert code == 2
 
 
-@patch("honeypot_auditor.cli.export")
+@patch("honeypot_auditor.cli._export_report")
 @patch("honeypot_auditor.cli.render")
-@patch("honeypot_auditor.cli.run_deep_probes", return_value=[])
-@patch("honeypot_auditor.cli.nmap_scan", return_value=[])
-@patch("honeypot_auditor.cli.shodan_lookup", return_value=[])
+@patch("honeypot_auditor.engine.run_deep_probes", return_value=[])
+@patch("honeypot_auditor.engine.nmap_scan", return_value=[])
+@patch("honeypot_auditor.engine.shodan_lookup", return_value=[])
 def test_run_audit_local_smoke(
     mock_shodan,
     mock_nmap,
@@ -141,11 +141,11 @@ def test_run_audit_local_smoke(
     assert ssh_ports == [22, 2222]
 
 
-@patch("honeypot_auditor.cli.export")
+@patch("honeypot_auditor.cli._export_report")
 @patch("honeypot_auditor.cli.render")
-@patch("honeypot_auditor.cli.run_deep_probes", return_value=[])
-@patch("honeypot_auditor.cli.nmap_scan", return_value=[])
-@patch("honeypot_auditor.cli.shodan_lookup", return_value=[])
+@patch("honeypot_auditor.engine.run_deep_probes", return_value=[])
+@patch("honeypot_auditor.engine.nmap_scan", return_value=[])
+@patch("honeypot_auditor.engine.shodan_lookup", return_value=[])
 def test_run_audit_dash_p_only_selected_ports(
     mock_shodan,
     mock_nmap,
@@ -217,19 +217,22 @@ def test_parser_scan_concurrency():
     assert args.scan_concurrency == 4
 
 
-@patch("honeypot_auditor.transport.asyncio.to_thread", side_effect=RuntimeError("probe boom"))
-@patch("honeypot_auditor.cli.export")
+@patch(
+    "honeypot_auditor.transport.ProbeTransportManager.run_sync",
+    side_effect=RuntimeError("probe boom"),
+)
+@patch("honeypot_auditor.cli._export_report")
 @patch("honeypot_auditor.cli.render")
-@patch("honeypot_auditor.cli.run_deep_probes", return_value=[])
-@patch("honeypot_auditor.cli.nmap_scan", return_value=[])
-@patch("honeypot_auditor.cli.shodan_lookup", return_value=[])
+@patch("honeypot_auditor.engine.run_deep_probes", return_value=[])
+@patch("honeypot_auditor.engine.nmap_scan", return_value=[])
+@patch("honeypot_auditor.engine.shodan_lookup", return_value=[])
 def test_run_audit_probe_error_indicator(
     mock_shodan,
     mock_nmap,
     mock_deep,
     mock_render,
     mock_export,
-    mock_to_thread,
+    mock_run_sync,
     tmp_path,
 ):
     args = build_parser().parse_args(
@@ -238,14 +241,17 @@ def test_run_audit_probe_error_indicator(
     with _stub_cli_probes():
         code = asyncio.run(run_audit(args))
     assert code == 0
-    mock_to_thread.assert_called()
+    mock_run_sync.assert_called()
+    assert any(
+        ind.error == "RuntimeError: probe boom" for ind in mock_render.call_args.args[0].indicators
+    )
 
 
-@patch("honeypot_auditor.cli.export")
+@patch("honeypot_auditor.cli._export_report")
 @patch("honeypot_auditor.cli.render")
-@patch("honeypot_auditor.cli.run_deep_probes", return_value=[])
-@patch("honeypot_auditor.cli.nmap_scan", return_value=[])
-@patch("honeypot_auditor.cli.shodan_lookup", return_value=[])
+@patch("honeypot_auditor.engine.run_deep_probes", return_value=[])
+@patch("honeypot_auditor.engine.nmap_scan", return_value=[])
+@patch("honeypot_auditor.engine.shodan_lookup", return_value=[])
 def test_run_audit_with_nmap_opt_in(
     mock_shodan, mock_nmap, mock_deep, mock_render, mock_export, tmp_path
 ):
@@ -268,11 +274,11 @@ def test_deception_audit_preset_normalizes_before_port_map():
     assert args.deep is True
 
 
-@patch("honeypot_auditor.cli.export")
+@patch("honeypot_auditor.cli._export_report")
 @patch("honeypot_auditor.cli.render")
-@patch("honeypot_auditor.cli.run_deep_probes", return_value=[])
-@patch("honeypot_auditor.cli.nmap_scan", return_value=[])
-@patch("honeypot_auditor.cli.shodan_lookup", return_value=[])
+@patch("honeypot_auditor.engine.run_deep_probes", return_value=[])
+@patch("honeypot_auditor.engine.nmap_scan", return_value=[])
+@patch("honeypot_auditor.engine.shodan_lookup", return_value=[])
 def test_run_audit_deception_audit_preset(
     mock_shodan, mock_nmap, mock_deep, mock_render, mock_export, tmp_path
 ):
@@ -295,7 +301,7 @@ def test_run_audit_deception_audit_preset(
 
 
 def test_job_timeout_deep_has_dedicated_budget():
-    from honeypot_auditor.cli import _job_timeout_seconds
+    from honeypot_auditor.engine import _job_timeout_seconds
     from honeypot_auditor.settings import settings
 
     settings.timeout_seconds = 3.0
@@ -308,7 +314,7 @@ def test_job_timeout_deep_has_dedicated_budget():
 
 
 def test_format_job_error_timeout_and_generic():
-    from honeypot_auditor.cli import _format_job_error
+    from honeypot_auditor.engine import _format_job_error
 
     assert _format_job_error(TimeoutError(), timeout=90.0) == "timed out after 90s"
     assert "ValueError" in _format_job_error(ValueError("boom"), timeout=5.0)

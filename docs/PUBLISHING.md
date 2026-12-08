@@ -9,7 +9,8 @@ Repository: **https://github.com/mziqudhd92/honeypot-auditor**
 | Event | What runs |
 |-------|-----------|
 | Push / PR to `main` | Unit tests (3.11–3.14), ruff, coverage, build, security, golden |
-| Push tag `vX.Y.Z` | **`publish-pypi.yml`** → PyPI (Trusted Publishing, PEP 740 attestations) + GHCR (provenance + SBOM attestations) |
+| Push tag `vX.Y.Z` | Both publishers run `verify-release.yml` against the tagged commit. PyPI uploads the verified wheel and source distribution. GHCR builds and smoke-tests the image from the verified commit before pushing with provenance and SBOM attestations. |
+| Dispatch GHCR with an existing `vX.Y.Z` tag | Runs the same verification before publishing the image. |
 | GitHub Release `vX.Y.Z` | **`publish.yml`** → tests + version check + CycloneDX SBOM attached to the release (does **not** upload to PyPI) |
 
 **Versions are not auto-bumped on push.** Bump `pyproject.toml` + `__init__.py`, update `CHANGELOG.md`, tag `vX.Y.Z`, push the tag, then optionally create a GitHub Release for notes.
@@ -32,15 +33,7 @@ Repository: **https://github.com/mziqudhd92/honeypot-auditor**
 
    Optionally create a GitHub Release from that tag for release notes — it will **not** re-upload to PyPI.
 
-Tag must match `version` in `pyproject.toml`.
-
-## Manual upload
-
-```bash
-pip install build twine
-python -m build
-twine upload dist/*
-```
+The release gate checks that the tag matches `version` in `pyproject.toml`. It also runs unit tests, the branch coverage gate, lint, type checks, and an installed-wheel smoke test before either publisher runs. Confirm both publishing jobs succeeded before announcing the release.
 
 ## After publish
 

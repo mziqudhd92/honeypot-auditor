@@ -19,7 +19,7 @@ from honeypot_auditor.netutil import closed_reason, udp_exchange
 from honeypot_auditor.probes.common import is_safe_mode
 from honeypot_auditor.probes.udp._engine import UDPEngine
 from honeypot_auditor.proxy_transport import create_connection
-from honeypot_auditor.settings import settings
+from honeypot_auditor.settings import get_settings
 
 _SYSLOG_SKIP = (
     (
@@ -47,7 +47,7 @@ def probe_syslog(host: str, port: int) -> list[Indicator]:
     udp_errors: list[str] = []
     for payload in (_RFC3164_LINE, _RFC5424_LINE):
         try:
-            exchange = udp_exchange(host, port, payload, timeout=settings.timeout_seconds)
+            exchange = udp_exchange(host, port, payload, timeout=get_settings().timeout_seconds)
         except Exception as exc:
             udp_errors.append(closed_reason(str(exc)))
             continue
@@ -63,8 +63,8 @@ def probe_syslog(host: str, port: int) -> list[Indicator]:
         tcp_skipped = True
     else:
         try:
-            with closing(create_connection(host, port, settings.timeout_seconds)) as sock:
-                sock.settimeout(settings.timeout_seconds)
+            with closing(create_connection(host, port, get_settings().timeout_seconds)) as sock:
+                sock.settimeout(get_settings().timeout_seconds)
                 sock.sendall(_TCP_FRAME)
                 try:
                     tcp_reply = sock.recv(512)

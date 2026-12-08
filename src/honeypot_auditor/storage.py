@@ -44,18 +44,20 @@ def default_db_path() -> Path:
 
 def _connect(db_path: str | Path | None) -> sqlite3.Connection:
     path = Path(db_path) if db_path else default_db_path()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    # Restrict the DB directory/file — reports can include target metadata.
-    with suppress(OSError):
-        # Owner-only directory (0o700); not world/group writable.
-        os.chmod(  # nosemgrep: python.lang.security.audit.insecure-file-permissions.insecure-file-permissions
-            path.parent, 0o700
-        )
+    # Protect new application directories without changing operator-managed paths.
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    # Start the database with private permissions, even under a permissive umask.
+    with suppress(FileExistsError):
+        os.close(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600))
     conn = sqlite3.connect(path)
     with suppress(OSError):
         os.chmod(path, 0o600)
     conn.row_factory = sqlite3.Row
-    conn.executescript(_SCHEMA)
+    try:
+        conn.executescript(_SCHEMA)
+    except sqlite3.Error:
+        conn.close()
+        raise
     return conn
 
 

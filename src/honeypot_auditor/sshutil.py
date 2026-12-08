@@ -9,7 +9,7 @@ from contextlib import suppress
 
 from honeypot_auditor.config import PROBE_PASSWORD_TEMPLATE, PROBE_USERNAME_TEMPLATE
 from honeypot_auditor.models import optional_import
-from honeypot_auditor.settings import settings
+from honeypot_auditor.settings import get_settings
 
 _PARAMIKO_LOGGING_CONFIGURED = False
 
@@ -53,9 +53,9 @@ def try_ssh_auth(host: str, port: int, user: str, password: str):
             port=port,
             username=user,
             password=password,
-            timeout=settings.timeout_seconds,
-            banner_timeout=settings.timeout_seconds,
-            auth_timeout=settings.timeout_seconds,
+            timeout=get_settings().timeout_seconds,
+            banner_timeout=get_settings().timeout_seconds,
+            auth_timeout=get_settings().timeout_seconds,
             allow_agent=False,
             look_for_keys=False,
         )
@@ -82,14 +82,14 @@ def probe_ssh_auth_methods(
 
     transport = None
     try:
-        sock = paramiko_proxy_sock(host, port, settings.timeout_seconds)
+        sock = paramiko_proxy_sock(host, port, get_settings().timeout_seconds)
         if sock is not None:
             transport = paramiko.Transport(sock)
         else:
             transport = paramiko.Transport((host, port))
-        transport.banner_timeout = settings.timeout_seconds
-        transport.auth_timeout = settings.timeout_seconds
-        transport.start_client(timeout=settings.timeout_seconds)
+        transport.banner_timeout = get_settings().timeout_seconds
+        transport.auth_timeout = get_settings().timeout_seconds
+        transport.start_client(timeout=get_settings().timeout_seconds)
         banner = transport.remote_version or ""
         try:
             transport.auth_none(username)
@@ -112,7 +112,7 @@ def probe_ssh_auth_methods(
 def ssh_exec(client, command: str, timeout: float | None = None) -> tuple[str, str, float]:
     """Run command; return (stdout+stderr, error, elapsed_seconds)."""
     if timeout is None:
-        timeout = settings.timeout_seconds
+        timeout = get_settings().timeout_seconds
     start = time.monotonic()
     try:
         # Callers supply fixed audit commands; target output never reaches this argument.

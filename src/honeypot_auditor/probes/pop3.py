@@ -17,7 +17,7 @@ from honeypot_auditor.models import Indicator, skipped_indicator
 from honeypot_auditor.netutil import closed_reason
 from honeypot_auditor.probes.common import is_safe_mode, random_creds, skip_suite
 from honeypot_auditor.proxy_transport import create_connection, create_tls_connection
-from honeypot_auditor.settings import settings
+from honeypot_auditor.settings import get_settings
 
 _TLS_PORTS = frozenset({995, 1995})  # POP3S implicit-TLS ports (imap: 993/1993)
 
@@ -223,7 +223,7 @@ def _blanket_auth_failed(replies: dict[str, str]) -> tuple[bool, str, str]:
 def _single_command(host: str, port: int, command: str) -> tuple[str, str, str]:
     """Open a fresh authorization-state session and issue one command."""
     try:
-        with closing(_open_pop3(host, port, settings.timeout_seconds)) as sock:
+        with closing(_open_pop3(host, port, get_settings().timeout_seconds)) as sock:
             reader = _LineReader(sock)
             greeting = reader.readline()
             if not _is_positive(greeting):
@@ -235,7 +235,7 @@ def _single_command(host: str, port: int, command: str) -> tuple[str, str, str]:
 
 def _read_greeting(host: str, port: int) -> tuple[str, str]:
     try:
-        with closing(_open_pop3(host, port, settings.timeout_seconds)) as sock:
+        with closing(_open_pop3(host, port, get_settings().timeout_seconds)) as sock:
             return _LineReader(sock).readline(), ""
     except OSError as exc:
         return "", closed_reason(str(exc))
@@ -244,7 +244,7 @@ def _read_greeting(host: str, port: int) -> tuple[str, str]:
 def _try_login(host: str, port: int, username: str, password: str) -> tuple[bool, str, str]:
     """Try one synthetic account without accessing the resulting maildrop."""
     try:
-        with closing(_open_pop3(host, port, settings.timeout_seconds)) as sock:
+        with closing(_open_pop3(host, port, get_settings().timeout_seconds)) as sock:
             reader = _LineReader(sock)
             greeting = reader.readline()
             if not _is_positive(greeting):
@@ -370,7 +370,9 @@ def probe_pop3(host: str, port: int) -> list[Indicator]:
     prebanner = ""
     prebanner_error = ""
     if tls_port:
-        prebanner, prebanner_error = _implicit_tls_prebanner(host, port, settings.timeout_seconds)
+        prebanner, prebanner_error = _implicit_tls_prebanner(
+            host, port, get_settings().timeout_seconds
+        )
 
     greeting, greeting_error = _read_greeting(host, port)
     if not greeting:

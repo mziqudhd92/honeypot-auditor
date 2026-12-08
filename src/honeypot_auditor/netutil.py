@@ -9,7 +9,8 @@ import time
 from dataclasses import dataclass
 
 from honeypot_auditor.proxy_transport import create_connection
-from honeypot_auditor.settings import settings
+from honeypot_auditor.settings import get_settings
+from honeypot_auditor.transport import bounded_probe_timeout
 
 _PASV_RE = re.compile(r"(\d+,\d+,\d+,\d+,\d+,\d+)")
 
@@ -53,11 +54,12 @@ def tcp_transact(
     max_bytes: int = 65535,
 ) -> tuple[bytes, str]:
     if timeout is None:
-        timeout = settings.timeout_seconds
+        timeout = get_settings().timeout_seconds
     try:
         with create_connection(host, port, timeout) as sock:
             data = _recv(sock, timeout, max_bytes) if recv_first else b""
             if payload:
+                sock.settimeout(bounded_probe_timeout(timeout))
                 sock.sendall(payload)
                 data += _recv(sock, timeout, max_bytes)
             return data, ""
@@ -76,7 +78,7 @@ def tcp_roundtrips(
 ) -> tuple[list[bytes], str]:
     """Same TCP session: optional greeting, then each payload followed by a recv."""
     if timeout is None:
-        timeout = settings.timeout_seconds
+        timeout = get_settings().timeout_seconds
     replies: list[bytes] = []
     try:
         with create_connection(host, port, timeout) as sock:
@@ -84,6 +86,7 @@ def tcp_roundtrips(
                 replies.append(_recv(sock, timeout, max_bytes))
             for payload in payloads:
                 if payload:
+                    sock.settimeout(bounded_probe_timeout(timeout))
                     sock.sendall(payload)
                 replies.append(_recv(sock, timeout, max_bytes))
             return replies, ""
@@ -107,10 +110,10 @@ def udp_exchange(
     ICMP port-unreachable mapping is more useful than peer-port learning.
     """
     if timeout is None:
-        timeout = settings.timeout_seconds
+        timeout = get_settings().timeout_seconds
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     try:
-        sock.settimeout(timeout)
+        sock.settimeout(bounded_probe_timeout(timeout))
         started = time.perf_counter()
         if connected:
             sock.connect((host, port))
@@ -158,14 +161,14 @@ def udp_exchange_with_retransmit_watch(
     second datagram arrives within ``retransmit_wait``.
     """
     if timeout is None:
-        timeout = settings.timeout_seconds
+        timeout = get_settings().timeout_seconds
     if retransmit_wait is None:
         retransmit_wait = min(1.0, max(0.4, float(timeout) * 0.5))
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     try:
-        sock.settimeout(timeout)
         started = time.perf_counter()
         try:
+            sock.settimeout(bounded_probe_timeout(timeout))
             if connected:
                 sock.connect((host, port))
                 sock.send(payload)
@@ -199,9 +202,9 @@ def udp_exchange_with_retransmit_watch(
             rtt_ms=(time.perf_counter() - started) * 1000.0,
             error="",
         )
-        sock.settimeout(retransmit_wait)
         idle_started = time.perf_counter()
         try:
+            sock.settimeout(bounded_probe_timeout(retransmit_wait))
             if connected:
                 data2 = sock.recv(max_bytes)
                 peer2_host, peer2_port = peer_host, peer_port
@@ -268,15 +271,15 @@ def udp_transact(
 
 
 def _recv(sock: socket.socket, timeout: float, max_bytes: int) -> bytes:
-    sock.settimeout(timeout)
     chunks: list[bytes] = []
     try:
+        sock.settimeout(bounded_probe_timeout(timeout))
         while sum(len(c) for c in chunks) < max_bytes:
             buf = sock.recv(4096)
             if not buf:
                 break
             chunks.append(buf)
-            sock.settimeout(min(0.4, timeout))
+            sock.settimeout(bounded_probe_timeout(min(0.4, timeout)))
     except TimeoutError:
         pass
     return b"".join(chunks)

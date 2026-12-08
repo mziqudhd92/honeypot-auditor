@@ -4,9 +4,7 @@ Security model:
   · The HTTP server binds to 127.0.0.1 only — there is no option to expose it.
   · A Host-header check rejects anything that is not localhost (DNS rebinding).
   · All dynamic data is rendered in the browser via textContent (no HTML injection).
-  · Audits run serialized under a lock: the engine's probe settings are process
-    globals, so concurrent runs would race (and one local user does not need
-    parallel scans).
+  · The UI runs one audit at a time to bound work from local requests.
 
 Usage: honeypot-auditor serve [--port 8337]
 """
@@ -40,7 +38,6 @@ _STATIC_TYPES = {
     "PerfectDOSVGA437Win.woff": "font/woff",
 }
 
-# One audit at a time: engine settings are process globals.
 _AUDIT_LOCK = threading.Lock()
 
 _DATA_DIR = None  # resolved lazily so tests can point elsewhere if needed
@@ -68,8 +65,10 @@ def _run_audit(params: dict[str, Any]) -> dict[str, Any]:
     if not 0.5 <= timeout <= 30:
         raise ValueError("timeout must be between 0.5 and 30 seconds")
     ports = str(params.get("ports", "")).strip()
-    deep = bool(params.get("deep", False))
-    confirm = bool(params.get("confirm_authorized", False))
+    deep = params.get("deep", False)
+    confirm = params.get("confirm_authorized", False)
+    if not isinstance(deep, bool) or not isinstance(confirm, bool):
+        raise ValueError("deep and confirm_authorized must be JSON booleans")
 
     auditor = Auditor(
         target=target,
@@ -79,8 +78,6 @@ def _run_audit(params: dict[str, Any]) -> dict[str, Any]:
         deep=deep,
         confirm_authorized=confirm,
     )
-    # The engine mutates process-global probe settings (timeout, depth, profile,
-    # proxy) — audits must not overlap, so the lock spans the whole run + save.
     with _AUDIT_LOCK:
         try:
             report = auditor.run()

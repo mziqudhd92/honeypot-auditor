@@ -6,7 +6,21 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed
+
+- Declare Production/Stable in Python package metadata and test every advertised
+  Python minor version from 3.11 to 3.14.
+- Verify tag and package versions, tests, lint, and artifacts before publishing
+  to PyPI or GHCR. Ship XP.css and font notices with the distributions.
+
 ### Fixed
+
+- Isolate audit settings across overlapping SDK and CLI runs. Retain worker
+  capacity until a timed-out probe actually exits.
+- Require explicit JSON booleans in the web audit API and preserve permissions
+  on existing database directories.
+- Use the action's pinned source for installation, fail golden CI when a fixture
+  is unavailable, and align contributor lint and coverage commands with CI.
 
 - Bump transitive `dnspython` (≥2.9.2), `filelock` (≥4.3.0),
   `opentelemetry-api` (≥1.45.2), and `wcmatch` (≥11.2) so `pip-audit` /

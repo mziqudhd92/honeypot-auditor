@@ -13,7 +13,7 @@ from honeypot_auditor.netutil import (
     parse_ftp_pasv_host,
     tcp_transact,
 )
-from honeypot_auditor.settings import settings
+from honeypot_auditor.settings import get_settings
 
 
 def _smtp_blob(msg: object) -> str:
@@ -32,7 +32,7 @@ def probe_http_fsm(host: str, port: int) -> list[Indicator]:
         b"FOOBAR / HTTP/1.1\r\nHost: " + host.encode() + b"\r\nConnection: close\r\n\r\n"
     )
     raw, err = tcp_transact(
-        host, port, piped, recv_first=False, timeout=max(4.0, settings.timeout_seconds)
+        host, port, piped, recv_first=False, timeout=max(4.0, get_settings().timeout_seconds)
     )
     text = raw.decode("latin-1", "replace")
     evidence.append(f"pipeline: {text[:300]!r}")
@@ -48,7 +48,7 @@ def probe_http_fsm(host: str, port: int) -> list[Indicator]:
         b"ZZ\r\nnot-hex\r\n0\r\n\r\n"
     )
     ch_raw, ch_err = tcp_transact(
-        host, port, chunked, recv_first=False, timeout=max(4.0, settings.timeout_seconds)
+        host, port, chunked, recv_first=False, timeout=max(4.0, get_settings().timeout_seconds)
     )
     ch_text = ch_raw.decode("latin-1", "replace")
     evidence.append(f"chunked: {ch_text[:200]!r} err={ch_err}")
@@ -67,7 +67,7 @@ def probe_http_fsm(host: str, port: int) -> list[Indicator]:
                 # Plain HTTP is the protocol under test; no credentials or sensitive data are sent.
                 resp = requests.get(
                     f"http://{host}:{port}/",  # nosemgrep: python.lang.security.audit.insecure-transport.requests.request-with-http.request-with-http
-                    timeout=settings.timeout_seconds,
+                    timeout=get_settings().timeout_seconds,
                     headers={"User-Agent": USER_AGENT},
                 )
                 dates.append(resp.headers.get("Date", ""))
@@ -121,7 +121,7 @@ def probe_ftp_fsm(host: str, port: int) -> list[Indicator]:
     try:
         # FTP is intentionally the protocol under audit; no production credential is used.
         ftp = ftplib.FTP()  # nosec B321
-        ftp.connect(host, port, timeout=settings.timeout_seconds)
+        ftp.connect(host, port, timeout=get_settings().timeout_seconds)
         ftp.login()
         feat = ""
         with suppress(Exception):
@@ -192,7 +192,7 @@ def probe_smtp_fsm(host: str, port: int) -> list[Indicator]:
     failures: list[str] = []
     evidence = ""
     try:
-        smtp = smtplib.SMTP(host, port, timeout=settings.timeout_seconds)
+        smtp = smtplib.SMTP(host, port, timeout=get_settings().timeout_seconds)
         code, greeting = smtp.ehlo("auditor.local")
         evidence = _smtp_blob(greeting)[:200]
         try:
@@ -314,7 +314,7 @@ def probe_telnet_fsm(host: str, port: int) -> list[Indicator]:
 
 def probe_state_continuity(host: str, port: int) -> list[Indicator]:
     """HTTP cookie persistence across requests on same connection."""
-    if settings.safe_mode:
+    if get_settings().safe_mode:
         return [
             skipped_indicator(
                 "fsm.stateless_trap_behavior",
@@ -329,7 +329,7 @@ def probe_state_continuity(host: str, port: int) -> list[Indicator]:
         f"User-Agent: honeypot-auditor\r\n\r\n"
     ).encode()
     raw1, err1 = tcp_transact(
-        host, port, req1, recv_first=False, timeout=max(4.0, settings.timeout_seconds)
+        host, port, req1, recv_first=False, timeout=max(4.0, get_settings().timeout_seconds)
     )
     if err1 and not raw1:
         return [
@@ -357,7 +357,7 @@ def probe_state_continuity(host: str, port: int) -> list[Indicator]:
             f"Connection: close\r\nUser-Agent: honeypot-auditor\r\n\r\n"
         ).encode()
     raw2, err2 = tcp_transact(
-        host, port, req2, recv_first=False, timeout=max(4.0, settings.timeout_seconds)
+        host, port, req2, recv_first=False, timeout=max(4.0, get_settings().timeout_seconds)
     )
     triggered = False
     detail = "session continuity plausible"
@@ -386,7 +386,7 @@ _CLIENT_BANNER = b"SSH-2.0-honeypot_auditor_1.0\r\n"
 
 def probe_ssh_fsm(host: str, port: int) -> list[Indicator]:
     """Out-of-order / garbage bytes before a proper SSH client banner."""
-    if settings.safe_mode:
+    if get_settings().safe_mode:
         return [
             skipped_indicator(
                 "deep.ssh_fsm",
@@ -402,7 +402,7 @@ def probe_ssh_fsm(host: str, port: int) -> list[Indicator]:
         port,
         b"GET / HTTP/1.0\r\n\r\n",
         recv_first=True,
-        timeout=max(4.0, settings.timeout_seconds),
+        timeout=max(4.0, get_settings().timeout_seconds),
         max_bytes=4096,
     )
     text1 = raw1.decode("latin-1", "replace")
@@ -413,7 +413,7 @@ def probe_ssh_fsm(host: str, port: int) -> list[Indicator]:
         port,
         b"\x00\x00\x00\x0c\x0a\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00",
         recv_first=True,
-        timeout=max(4.0, settings.timeout_seconds),
+        timeout=max(4.0, get_settings().timeout_seconds),
         max_bytes=4096,
     )
     if raw2 and b"SSH-" in raw2 and err2 == "" and len(raw2) > 64:
@@ -450,7 +450,7 @@ def probe_ssh_state_continuity(host: str, port: int) -> list[Indicator]:
     """Complete banner/KEXINIT glimpse, drop TCP, reconnect — flag pathological identical timing."""
     import time as _time
 
-    if settings.safe_mode:
+    if get_settings().safe_mode:
         return [
             skipped_indicator(
                 "fsm.stateless_trap_behavior",
@@ -466,7 +466,7 @@ def probe_ssh_state_continuity(host: str, port: int) -> list[Indicator]:
         port,
         _CLIENT_BANNER,
         recv_first=True,
-        timeout=max(4.0, settings.timeout_seconds),
+        timeout=max(4.0, get_settings().timeout_seconds),
         max_bytes=8192,
     )
     elapsed1 = _time.monotonic() - t0
@@ -487,7 +487,7 @@ def probe_ssh_state_continuity(host: str, port: int) -> list[Indicator]:
         port,
         _CLIENT_BANNER,
         recv_first=True,
-        timeout=max(4.0, settings.timeout_seconds),
+        timeout=max(4.0, get_settings().timeout_seconds),
         max_bytes=8192,
     )
     elapsed2 = _time.monotonic() - t1

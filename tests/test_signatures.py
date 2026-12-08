@@ -9,6 +9,7 @@ import pytest
 
 from honeypot_auditor.config.tells.mysql import MYSQL_STOCK_CAP_BLOCK
 from honeypot_auditor.models import Indicator
+from honeypot_auditor.settings import settings
 from honeypot_auditor.signatures.loader import (
     SignaturePack,
     SignatureRule,
@@ -276,7 +277,7 @@ def test_evaluate_signatures_warns_on_empty_pack(monkeypatch, caplog):
 def test_load_active_pack_core_is_default(monkeypatch):
     from honeypot_auditor.signatures import evaluate
 
-    monkeypatch.setattr(evaluate.settings, "signature_pack", "core")
+    monkeypatch.setattr(settings, "signature_pack", "core")
     sentinel = SignaturePack(name="core", version="1")
     monkeypatch.setattr(evaluate, "load_core_pack", lambda: sentinel)
     assert evaluate._load_active_pack() is sentinel
@@ -321,7 +322,7 @@ def test_load_active_pack_reads_contrib_directory(monkeypatch, tmp_path):
     (contrib / "ignored.txt").write_text("not a pack", encoding="utf-8")
 
     monkeypatch.setattr(evaluate, "Path", _fake_contrib_path(tmp_path))
-    monkeypatch.setattr(evaluate.settings, "signature_pack", "community")
+    monkeypatch.setattr(settings, "signature_pack", "community")
     pack = evaluate._load_active_pack()
     assert pack.name == "community"
     assert [r.id for r in pack.rules] == ["c.1"]
@@ -334,7 +335,7 @@ def test_load_active_pack_falls_back_when_contrib_empty(monkeypatch, tmp_path):
     (tmp_path / "signatures" / "contrib").mkdir(parents=True)
 
     monkeypatch.setattr(evaluate, "Path", _fake_contrib_path(tmp_path))
-    monkeypatch.setattr(evaluate.settings, "signature_pack", "community")
+    monkeypatch.setattr(settings, "signature_pack", "community")
     sentinel = SignaturePack(name="core", version="1")
     monkeypatch.setattr(evaluate, "load_core_pack", lambda: sentinel)
     assert evaluate._load_active_pack() is sentinel

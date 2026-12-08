@@ -10,10 +10,10 @@ Human credits live in [CONTRIBUTORS.md](CONTRIBUTORS.md). Significant PRs are al
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-pip install -e ".[full,dev,security]"
+uv sync --locked --extra full --extra dev --extra security
 make test          # fast unit tests (no coverage)
 make test-cov      # branch coverage + HTML report
-make lint          # Ruff checks and format verification
+make lint          # Ruff lint, format, and mypy
 make security      # Semgrep, Bandit, dependencies, and secret history
 ```
 
@@ -26,12 +26,14 @@ Configuration lives in `pyproject.toml` under `[tool.coverage.*]` (single source
 
 | Command | Purpose |
 |---------|---------|
-| `make test` | Unit tests only (`pytest --no-cov`) |
-| `make test-cov` | Full suite with branch coverage; opens `htmlcov/index.html` |
-| `pytest --no-cov` | Same as `make test` |
-| `pytest` | Coverage + terminal/XML/HTML reports; fails under **75%** |
+| `make test` | Unit tests only, with coverage disabled |
+| `make test-cov` | Unit tests with branch coverage and an HTML report in `htmlcov/index.html` |
+| `pytest` | Coverage + terminal/XML/HTML reports; fails under **80%** |
 
-CI runs a dedicated **coverage** job on Python 3.12 and uploads `coverage.xml` + `htmlcov/` as a workflow artifact (`coverage-report`). The version matrix runs `pytest --no-cov` for speed.
+CI runs a dedicated **coverage** job on Python 3.12 and uploads `coverage.xml` + `htmlcov/` as a workflow artifact (`coverage-report`). The Linux version matrix covers Python 3.11 through 3.14. The coverage job also runs `make lint`.
+
+Docker golden tests run separately. With the benchmark Compose fixtures running, use
+`HPA_REQUIRE_GOLDEN_FIXTURES=1 pytest --no-cov -m integration` to fail on unavailable services.
 
 When changing probe or scoring logic, add or update tests and keep `make test-cov` green before opening a PR.
 

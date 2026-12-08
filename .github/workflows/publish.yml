@@ -23,8 +23,8 @@ jobs:
       - name: Install and test
         run: |
           uv sync --frozen --extra full --extra dev
-          uv run pytest --cov-fail-under=75
-          uv run ruff check src tests
+          uv run --no-sync make test-cov
+          uv run --no-sync make lint
       - name: Verify release tag matches package version
         if: github.event_name == 'release'
         run: |
@@ -33,6 +33,7 @@ jobs:
           test "$TAG" = "$PKG" || { echo "Tag v$TAG != pyproject version $PKG"; exit 1; }
 
   sbom:
+    needs: test
     # Attach a CycloneDX SBOM of the released package + dependency tree to the
     # GitHub Release (PyPI side gets PEP 740 attestations via Trusted Publishing).
     runs-on: ubuntu-latest

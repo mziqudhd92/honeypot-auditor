@@ -23,7 +23,7 @@ from honeypot_auditor.netutil import closed_reason, udp_exchange
 from honeypot_auditor.probes.common import skip_suite
 from honeypot_auditor.probes.udp._engine import UDPEngine
 from honeypot_auditor.proxy_transport import create_connection
-from honeypot_auditor.settings import settings
+from honeypot_auditor.settings import get_settings
 
 _NBNS_PORTS = frozenset({137, 1137})
 
@@ -80,7 +80,7 @@ def _nbns_session(host: str, port: int) -> list[tuple[int, bytes, str]]:
                 host,
                 port,
                 _build_nbstat_query(trn_id, name),
-                timeout=settings.timeout_seconds,
+                timeout=get_settings().timeout_seconds,
             )
         except Exception as exc:
             out.append((trn_id, b"", closed_reason(str(exc))))
@@ -173,8 +173,8 @@ def probe_ssn(host: str, port: int) -> list[Indicator]:
     reply = b""
     error = ""
     try:
-        with closing(create_connection(host, port, settings.timeout_seconds)) as sock:
-            sock.settimeout(settings.timeout_seconds)
+        with closing(create_connection(host, port, get_settings().timeout_seconds)) as sock:
+            sock.settimeout(get_settings().timeout_seconds)
             sock.sendall(_build_session_request(called, calling))
             header = b""
             while len(header) < 4:

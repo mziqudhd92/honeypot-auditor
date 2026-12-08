@@ -1,4 +1,4 @@
-"""CLI entry point and async probe orchestration."""
+"""Command-line entry point and presentation of audit results."""
 
 from __future__ import annotations
 
@@ -9,7 +9,6 @@ import os
 import re
 import socket
 import sys
-from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -17,35 +16,42 @@ from typing import TYPE_CHECKING
 from honeypot_auditor import __version__
 from honeypot_auditor.analyzer import build_report
 from honeypot_auditor.banner import TAGLINE, print_cli_header
-from honeypot_auditor.capabilities import probe_capabilities
 from honeypot_auditor.config import (
     DEFAULT_PORT_PRESET,
     DEFAULT_SCAN_CONCURRENCY,
     DEFAULT_TIMEOUT_SECONDS,
     PORT_PRESET_CHOICES,
-    PROTOCOL_STRATEGIES,
     expand_scan_targets,
     is_private_or_loopback,
-    parse_port_numbers,
     parse_port_overrides,
     probe_port_map,
 )
+from honeypot_auditor.engine import (
+    _audit_host,
+    _build_notes,
+    _flatten_extra_ports,
+    _parse_intel_keys,
+    _port_note,
+)
 from honeypot_auditor.models import AuditReport, Indicator
-from honeypot_auditor.plugins.intel import run_intel_provider, validate_intel_provider_name
-from honeypot_auditor.probes import PROBE_BY_PROTOCOL
-from honeypot_auditor.probes.deep import run_deep_probes
-from honeypot_auditor.probes.history_intel import shodan_history_indicators
-from honeypot_auditor.probes.recon import nmap_scan, shodan_lookup
+from honeypot_auditor.plugins.intel import validate_intel_provider_name
 from honeypot_auditor.reporters.console import render, render_subnet_summary
-from honeypot_auditor.reporters.json_export import export, export_nmap_exclude, export_subnet
-from honeypot_auditor.reporters.sarif import export_sarif, export_sarif_many
-from honeypot_auditor.settings import ProbeProfile, bind_audit_settings, settings
-from honeypot_auditor.signatures.evaluate import evaluate_signatures
+from honeypot_auditor.reporters.export_report import (
+    _with_export_suffix,
+)
+from honeypot_auditor.reporters.export_report import (
+    export_report as _export_report,
+)
+from honeypot_auditor.reporters.json_export import (
+    _report_payload,
+    export_nmap_exclude,
+    export_subnet,
+)
+from honeypot_auditor.reporters.sarif import export_sarif_many
+from honeypot_auditor.settings import ProbeProfile, Settings, bind_audit_settings, get_settings
 
 if TYPE_CHECKING:
     from rich.console import Console
-    from rich.progress import Progress, TaskID
-from honeypot_auditor.transport import _apply_jitter, get_transport_manager
 
 try:
     from rich_argparse import RichHelpFormatter as HelpFormatter
@@ -83,52 +89,6 @@ def _normalize_argv(argv: list[str] | None) -> list[str]:
         else:
             out.append(arg)
     return out
-
-
-def _flatten_extra_ports(raw: list[str]) -> list[int]:
-    extra: list[int] = []
-    for spec in raw:
-        extra.extend(parse_port_numbers(spec))
-    return extra
-
-
-def _stamp_port(indicators: list[Indicator], proto: str, port: int) -> list[Indicator]:
-    label = f"{proto}:{port}"
-    for ind in indicators:
-        current = ind.protocol or proto
-        if ":" not in current:
-            ind.protocol = f"{current}:{port}" if current else label
-        elif current == proto:
-            ind.protocol = label
-    return indicators
-
-
-def _constant_indicators(indicators: list[Indicator]) -> Callable[[], list[Indicator]]:
-    def result() -> list[Indicator]:
-        return indicators
-
-    return result
-
-
-def _port_probe_job(
-    probe: Callable[[str, int], list[Indicator]],
-    host: str,
-    port: int,
-    protocol: str,
-) -> Callable[[], list[Indicator]]:
-    def run() -> list[Indicator]:
-        return _stamp_port(probe(host, port), protocol, port)
-
-    return run
-
-
-def _port_note(ports: dict[str, list[int]]) -> str:
-    bits = []
-    for proto in PROTOCOL_STRATEGIES:
-        nums = ports.get(proto) or []
-        if nums:
-            bits.append(f"{proto}:{','.join(str(n) for n in nums)}")
-    return " ".join(bits)
 
 
 def _wants_help(argv: list[str]) -> bool:
@@ -358,113 +318,6 @@ def run_check_sig(argv: list[str]) -> int:
     return 0 if ok else 1
 
 
-def _job_timeout_seconds(name: str) -> float:
-    """Per-job budget. Deep runs many probes; give it a dedicated ceiling.
-
-    Non-deep jobs need headroom over a single ``tcp_transact`` (connect + full
-    recv timeout); otherwise silent-accept / tarpit faces race the outer budget.
-    Job names are ``proto`` or ``proto:port`` (e.g. ``socks:1080``).
-    """
-    base = max(5.0, float(settings.timeout_seconds))
-    proto = (name or "").split(":", 1)[0]
-    if proto == "deep":
-        return max(90.0, base * 4.0, float(settings.deep_timeout_seconds))
-    # SOCKS may open several reconnect sessions (auth pairs + CONNECT + SOCKS4).
-    if proto == "socks":
-        return max(22.0, base * 4.0 + 2.0)
-    return base * 2.0 + 2.0
-
-
-def _format_job_error(exc: BaseException, *, timeout: float) -> str:
-    if isinstance(exc, TimeoutError):
-        return f"timed out after {timeout:.0f}s"
-    msg = str(exc).strip()
-    name = type(exc).__name__
-    return f"{name}: {msg}" if msg else name
-
-
-async def _run_named(
-    name: str,
-    fn: Callable[[], list[Indicator]],
-    progress: Progress | None,
-    task_id: TaskID | None,
-) -> list[Indicator]:
-    _apply_jitter()
-    mgr = get_transport_manager()
-    timeout = _job_timeout_seconds(name)
-    try:
-        result = await mgr.run_sync(fn, timeout=timeout, jitter=False)
-        return result if isinstance(result, list) else []
-    except Exception as exc:
-        detail = _format_job_error(exc, timeout=timeout)
-        return [
-            Indicator(
-                id=f"{name}.error",
-                title=f"{name} probe error",
-                category="static_signature",
-                skipped=True,
-                skip_reason=detail,
-                error=detail,
-                protocol=name,
-                detail=detail,
-            )
-        ]
-    finally:
-        if progress is not None and task_id is not None:
-            progress.update(task_id, advance=1, description=f"Finished {name}")
-
-
-def _apply_passive_confirm(args: argparse.Namespace) -> None:
-    """Engage safe-mode active verify; keep args and settings aligned."""
-    args.safe_mode = True
-    args.deep = False
-    settings.safe_mode = True
-    settings.deep = False
-    settings.profile = ProbeProfile.SAFE
-
-
-def _build_notes(
-    args: argparse.Namespace,
-    *,
-    subnet: bool,
-    public_target: bool,
-    ports: dict[str, list[int]] | None = None,
-) -> list[str]:
-    deep = bool(settings.deep)
-    safe = bool(settings.safe_mode)
-    notes = [
-        f"preset={args.preset} timeout={args.timeout}s deep={deep}",
-        "Closed ports are skipped and do not raise the score.",
-    ]
-    if safe:
-        notes.append("Safe mode: handshake-only probes (no deep shell/path/auth attempts).")
-    if getattr(args, "passive_first_confirm", False) and safe:
-        notes.append("--passive-first-confirm: active verify after passive skip (safe-mode only).")
-    if args.extra_ports:
-        notes.append("-p/--port selects only the listed ports (preset not applied)")
-    elif getattr(args, "ports", ""):
-        notes.append(
-            "--ports remaps protocol ports inside the preset; "
-            "use -p/--port to scan only selected TCP ports"
-        )
-    if ports:
-        notes.append(f"ports {_port_note(ports)}")
-    if public_target and args.confirm_authorized:
-        notes.append("Public target: operator asserted authorization via --confirm-authorized.")
-    if not args.with_nmap:
-        notes.append("Nmap omitted by default; pass --with-nmap / -n for -sV/NSE tells.")
-    providers = list(dict.fromkeys(getattr(args, "intel_provider", []) or []))
-    if providers:
-        notes.append(f"Opt-in passive intelligence providers: {', '.join(providers)}")
-    if deep:
-        notes.append("Deep mode: co-tenancy requires corroboration from another emulator tell.")
-    if subnet:
-        notes.append(
-            f"Subnet scan: {args.scan_concurrency} concurrent host(s); Shodan skipped per-host."
-        )
-    return notes
-
-
 def _resolve_dual_stack(target: str) -> tuple[list[str], list[str]]:
     ipv4: list[str] = []
     ipv6: list[str] = []
@@ -481,64 +334,6 @@ def _resolve_dual_stack(target: str) -> tuple[list[str], list[str]]:
     return list(dict.fromkeys(ipv4)), list(dict.fromkeys(ipv6))
 
 
-_PASSIVE_HIGH_IDS = frozenset(
-    {
-        "shodan.honeyscore",
-        "shodan.tags",
-        "shodan.open_ports",
-        "shodan.buffet",
-        # Opt-in --shodan-history entropy tell (high fidelity when triggered).
-        "shodan.sudden_buffet",
-    }
-)
-
-
-def _passive_score_high(indicators: list[Indicator]) -> bool:
-    open_protocols = 0
-    for ind in indicators:
-        if ind.id in _PASSIVE_HIGH_IDS and ind.triggered:
-            return True
-    for ind in indicators:
-        if ind.protocol and ind.triggered and not ind.skipped:
-            open_protocols += 1
-    return open_protocols >= 8
-
-
-def _parse_intel_keys(values: list[str]) -> dict[str, str]:
-    keys: dict[str, str] = {}
-    for value in values:
-        name, separator, key = value.partition("=")
-        if not separator or not key:
-            raise ValueError("--intel-key expects NAME=KEY")
-        keys[validate_intel_provider_name(name)] = key
-    return keys
-
-
-def _intel_env_name(provider: str) -> str:
-    return "HONEYPOT_AUDITOR_INTEL_" + re.sub(r"[^A-Z0-9]", "_", provider.upper()) + "_KEY"
-
-
-def _intel_key(provider: str, keys: dict[str, str]) -> str:
-    """Resolve a provider key: environment wins over --intel-key."""
-    env_val = os.environ.get(_intel_env_name(provider), "")
-    if env_val:
-        return env_val
-    return keys.get(provider, "")
-
-
-def _resolve_shodan_key(args: argparse.Namespace, intel_keys: dict[str, str]) -> str:
-    """CLI --shodan-key / SHODAN_API_KEY, else HONEYPOT_AUDITOR_INTEL_SHODAN_KEY / --intel-key."""
-    return (getattr(args, "shodan_key", "") or "").strip() or _intel_key("shodan", intel_keys)
-
-
-def _shodan_requested(args: argparse.Namespace, intel_keys: dict[str, str]) -> bool:
-    """Shodan is opt-in: only run when a key is present or --intel-provider shodan."""
-    providers = getattr(args, "intel_provider", []) or []
-    if "shodan" in providers:
-        return True
-    return bool(_resolve_shodan_key(args, intel_keys))
-
-
 def _warn_intel_argv_keys(args: argparse.Namespace) -> None:
     raw = getattr(args, "intel_key", []) or []
     if not raw:
@@ -550,67 +345,6 @@ def _warn_intel_argv_keys(args: argparse.Namespace) -> None:
         "prefer HONEYPOT_AUDITOR_INTEL_<NAME>_KEY (env overrides CLI when both are set)",
         file=sys.stderr,
     )
-
-
-def _probe_jobs(
-    ip: str,
-    ports: dict[str, list[int]],
-    args: argparse.Namespace,
-    *,
-    include_shodan: bool,
-) -> list[tuple[str, Callable[[], list[Indicator]]]]:
-    jobs: list[tuple[str, Callable[[], list[Indicator]]]] = []
-    passive_inds: list[Indicator] = []
-    intel_keys = _parse_intel_keys(getattr(args, "intel_key", []) or [])
-    providers = list(dict.fromkeys(getattr(args, "intel_provider", []) or []))
-
-    # Named intel providers are independent of Shodan / address-family gating.
-    for provider in providers:
-        if provider == "shodan":
-            continue
-        provider_inds = run_intel_provider(
-            provider,
-            ip,
-            _intel_key(provider, intel_keys) or None,
-        )
-        passive_inds.extend(provider_inds)
-        jobs.append((f"intel:{provider}", _constant_indicators(provider_inds)))
-
-    want_history = bool(getattr(args, "shodan_history", False))
-    want_shodan = include_shodan and _shodan_requested(args, intel_keys)
-    # --shodan-history must never be a silent no-op: always schedule history (skip if no key).
-    if want_shodan or want_history:
-        shodan_key = _resolve_shodan_key(args, intel_keys)
-        shodan_inds: list[Indicator] = []
-        if want_shodan:
-            shodan_inds.extend(shodan_lookup(ip, shodan_key or None))
-        if want_history:
-            shodan_inds.extend(shodan_history_indicators(ip, shodan_key or None))
-        passive_inds.extend(shodan_inds)
-        jobs.append(("shodan", _constant_indicators(shodan_inds)))
-
-    confirm = settings.passive_first_confirm
-    skip_active = False
-    if settings.osint_only:
-        skip_active = True
-    elif (
-        settings.passive_first and (passive_inds or providers) and _passive_score_high(passive_inds)
-    ):
-        skip_active = True
-    if skip_active and not confirm:
-        return jobs
-    if skip_active and confirm:
-        _apply_passive_confirm(args)
-    if args.with_nmap and not settings.osint_only and not settings.safe_mode:
-        jobs.append(("nmap", lambda: nmap_scan(ip, ports)))
-    for proto, fn in PROBE_BY_PROTOCOL.items():
-        for port in ports.get(proto, []):
-            jobs.append((f"{proto}:{port}", _port_probe_job(fn, ip, port, proto)))
-    if (settings.deep or bool(getattr(args, "deep", False))) and not settings.safe_mode:
-        # Placeholder only — `_audit_host` runs `run_deep_probes(..., corroboration=)`
-        # after non-deep jobs so gated tells see real ungated hits.
-        jobs.append(("deep", lambda: []))
-    return jobs
 
 
 def _parse_jitter_ms(raw: str) -> tuple[int, int] | None:
@@ -633,94 +367,35 @@ def _normalize_preset_alias(args: argparse.Namespace) -> None:
             args.deep = True
 
 
-def _apply_cli_settings(args: argparse.Namespace) -> None:
-    settings.timeout_seconds = float(args.timeout)
-    safe = bool(getattr(args, "safe_mode", False))
+def _cli_settings(args: argparse.Namespace) -> Settings:
     _normalize_preset_alias(args)
-    settings.deep = bool(args.deep) and not safe
-    settings.safe_mode = safe
-    settings.profile = (
-        ProbeProfile.SAFE if safe else ProbeProfile(getattr(args, "profile", "audit"))
-    )
-    settings.proxy_url = getattr(args, "proxy", "") or ""
-    settings.proxy_allow_local_dns = bool(getattr(args, "proxy_allow_local_dns", False))
-    settings.passive_first = bool(getattr(args, "passive_first", False))
-    settings.osint_only = bool(getattr(args, "osint_only", False))
-    settings.passive_first_confirm = bool(getattr(args, "passive_first_confirm", False))
-    settings.dual_stack = bool(getattr(args, "dual_stack", False))
-    settings.max_concurrent = max(1, int(getattr(args, "max_concurrent", 32)))
-    settings.seed = getattr(args, "seed", None)
-    settings.signature_pack = getattr(args, "signature_pack", "core")
-    settings.output_format = getattr(args, "format", "json")
     _parse_intel_keys(getattr(args, "intel_key", []) or [])
     _warn_intel_argv_keys(args)
-    # Deep suite runs many probes; keep a floor so --timeout 3 does not kill it at 5s.
-    settings.deep_timeout_seconds = max(90.0, float(args.timeout) * 4.0)
+    timeout = float(args.timeout)
+    safe = bool(getattr(args, "safe_mode", False))
     jitter = float(getattr(args, "jitter", 0.0) or 0.0)
     if jitter < 0:
         raise ValueError("--jitter must be >= 0")
-    settings.jitter_fraction = jitter
-    jitter_ms = getattr(args, "jitter_ms", "") or ""
-    if jitter_ms:
-        settings.jitter_ms_range = _parse_jitter_ms(jitter_ms)
-    caps = probe_capabilities()
-    settings.capabilities = caps
 
-
-_EXPORT_SUFFIXES = (
-    ".stix.json",
-    ".misp.json",
-    ".sarif",
-    ".html",
-    ".csv",
-    ".md",
-    ".markdown",
-    ".json",
-)
-
-
-def _with_export_suffix(path: str | Path, suffix: str) -> Path:
-    """Apply an export suffix without doubling compound endings (e.g. .stix.json)."""
-    p = Path(path)
-    s = suffix if suffix.startswith(".") else f".{suffix}"
-    name = p.name
-    if name.endswith(s):
-        return p
-    for known in _EXPORT_SUFFIXES:
-        if name.endswith(known):
-            return p.with_name(name[: -len(known)] + s)
-    return p.with_name(name + s)
-
-
-def _export_report(report: AuditReport, out: str, fmt: str) -> Path:
-    """Dispatch one finished report to the chosen file format."""
-    from honeypot_auditor.reporters.misp_export import export_misp
-    from honeypot_auditor.reporters.stix_export import export_stix
-    from honeypot_auditor.reporters.text_export import (
-        export_csv,
-        export_html,
-        export_markdown,
+    return Settings(
+        timeout_seconds=timeout,
+        deep_timeout_seconds=max(90.0, timeout * 4.0),
+        deep=bool(args.deep) and not safe,
+        safe_mode=safe,
+        profile=ProbeProfile.SAFE if safe else ProbeProfile(getattr(args, "profile", "audit")),
+        proxy_url=getattr(args, "proxy", "") or "",
+        proxy_allow_local_dns=bool(getattr(args, "proxy_allow_local_dns", False)),
+        passive_first=bool(getattr(args, "passive_first", False)),
+        osint_only=bool(getattr(args, "osint_only", False)),
+        passive_first_confirm=bool(getattr(args, "passive_first_confirm", False)),
+        dual_stack=bool(getattr(args, "dual_stack", False)),
+        max_concurrent=max(1, int(getattr(args, "max_concurrent", 32))),
+        seed=getattr(args, "seed", None),
+        signature_pack=getattr(args, "signature_pack", "core"),
+        output_format=getattr(args, "format", "json"),
+        jitter_fraction=jitter,
+        jitter_ms_range=_parse_jitter_ms(getattr(args, "jitter_ms", "") or ""),
     )
-
-    if fmt == "sarif":
-        return export_sarif(report, str(_with_export_suffix(out, ".sarif")))
-    if fmt == "html":
-        return export_html(_report_payload_for(report), str(_with_export_suffix(out, ".html")))
-    if fmt == "csv":
-        return export_csv(_report_payload_for(report), str(_with_export_suffix(out, ".csv")))
-    if fmt == "markdown":
-        return export_markdown(_report_payload_for(report), str(_with_export_suffix(out, ".md")))
-    if fmt == "stix":
-        return export_stix(report, _with_export_suffix(out, ".stix.json"))
-    if fmt == "misp":
-        return export_misp(report, _with_export_suffix(out, ".misp.json"))
-    return export(report, out)
-
-
-def _report_payload_for(report: AuditReport) -> dict:
-    from honeypot_auditor.reporters.json_export import _report_payload
-
-    return _report_payload(report)
 
 
 def _write_report(report: AuditReport, args: argparse.Namespace, ip: str, console: Console) -> Path:
@@ -763,14 +438,18 @@ async def _audit_dual_stack(
             capability_warnings=capability_warnings,
         )
     if v6:
-        reports["ipv6"] = await _audit_host(
-            v6,
-            args,
-            ports,
-            include_shodan=False,
-            capabilities=capabilities,
-            capability_warnings=capability_warnings,
-        )
+        # An IPv4 passive-first match can put this target in safe mode.
+        # Preserve that decision for its IPv6 audit too.
+        safe_override = True if v4 and reports["ipv4"].safe_mode else None
+        with bind_audit_settings(safe_mode=safe_override):
+            reports["ipv6"] = await _audit_host(
+                v6,
+                args,
+                ports,
+                include_shodan=False,
+                capabilities=capabilities,
+                capability_warnings=capability_warnings,
+            )
     primary = reports.get("ipv4") or reports.get("ipv6")
     if primary is None:
         raise RuntimeError("dual-stack audit produced no address-family report")
@@ -806,118 +485,14 @@ async def _audit_dual_stack(
                 notes=primary.notes,
                 started_at=primary.started_at,
                 finished_at=primary.finished_at,
-                deep=bool(settings.deep),
+                deep=primary.deep,
+                safe_mode=primary.safe_mode,
                 capabilities=capabilities,
                 capability_warnings=capability_warnings,
             )
     primary.dual_stack = dual
     primary.target = target
     return primary
-
-
-async def _audit_host(
-    ip: str,
-    args: argparse.Namespace,
-    ports: dict[str, list[int]],
-    *,
-    include_shodan: bool,
-    progress=None,
-    task_id=None,
-    capabilities: dict | None = None,
-    capability_warnings: list | None = None,
-    target: str | None = None,
-    jobs: list[tuple[str, Callable[[], list[Indicator]]]] | None = None,
-) -> AuditReport:
-    with bind_audit_settings(
-        safe_mode=bool(getattr(args, "safe_mode", settings.safe_mode)),
-        proxy_url=str(getattr(args, "proxy", settings.proxy_url) or settings.proxy_url),
-        proxy_allow_local_dns=bool(
-            getattr(args, "proxy_allow_local_dns", settings.proxy_allow_local_dns)
-        ),
-    ):
-        return await _audit_host_bound(
-            ip,
-            args,
-            ports,
-            include_shodan=include_shodan,
-            progress=progress,
-            task_id=task_id,
-            capabilities=capabilities,
-            capability_warnings=capability_warnings,
-            target=target,
-            jobs=jobs,
-        )
-
-
-async def _audit_host_bound(
-    ip: str,
-    args: argparse.Namespace,
-    ports: dict[str, list[int]],
-    *,
-    include_shodan: bool,
-    progress=None,
-    task_id=None,
-    capabilities: dict | None = None,
-    capability_warnings: list | None = None,
-    target: str | None = None,
-    jobs: list[tuple[str, Callable[[], list[Indicator]]]] | None = None,
-) -> AuditReport:
-    started = datetime.now(UTC).isoformat()
-    # Build jobs first so --passive-first-confirm can align args/settings before notes/report.
-    jobs = jobs if jobs is not None else _probe_jobs(ip, ports, args, include_shodan=include_shodan)
-    notes = _build_notes(
-        args, subnet=False, public_target=not is_private_or_loopback(ip), ports=ports
-    )
-
-    # Run non-deep jobs first so deep probes can receive real corroboration state.
-    deep_requested = any(name == "deep" for name, _ in jobs)
-    jobs = [(name, fn) for name, fn in jobs if name != "deep"]
-
-    indicators: list[Indicator] = []
-    if progress is not None and task_id is not None:
-        batches = await asyncio.gather(
-            *[_run_named(name, fn, progress, task_id) for name, fn in jobs]
-        )
-        for batch in batches:
-            indicators.extend(batch)
-    else:
-        for name, fn in jobs:
-            indicators.extend(await _run_named(name, fn, None, None))
-
-    if deep_requested:
-        from honeypot_auditor.analyzer import has_ungated_corroboration
-
-        corr = has_ungated_corroboration(indicators)
-        if progress is not None and task_id is not None:
-            deep_batch = await _run_named(
-                "deep",
-                lambda: run_deep_probes(ip, ports, corroboration=corr),
-                progress,
-                task_id,
-            )
-        else:
-            deep_batch = await _run_named(
-                "deep",
-                lambda: run_deep_probes(ip, ports, corroboration=corr),
-                None,
-                None,
-            )
-        indicators.extend(deep_batch)
-
-    indicators.extend(evaluate_signatures(indicators))
-    finished = datetime.now(UTC).isoformat()
-    return build_report(
-        target=target or ip,
-        resolved_ip=ip,
-        ports=ports,
-        indicators=indicators,
-        notes=notes,
-        started_at=started,
-        finished_at=finished,
-        deep=bool(settings.deep),
-        capabilities=capabilities,
-        capability_warnings=capability_warnings,
-    )
 
 
 def _subnet_output_path(target: str, output: str) -> str:
@@ -963,7 +538,6 @@ async def _audit_subnet(
 
 async def run_audit(args: argparse.Namespace) -> int:
     from rich.console import Console
-    from rich.progress import BarColumn, Progress, SpinnerColumn, TextColumn, TimeElapsedColumn
 
     console = Console()
     print_cli_header(console)
@@ -1018,22 +592,37 @@ async def run_audit(args: argparse.Namespace) -> int:
         return 2
 
     try:
-        _apply_cli_settings(args)
+        options = _cli_settings(args)
     except ValueError as exc:
         console.print(f"[red]{exc}[/red]")
         return 2
 
-    safe = settings.safe_mode
+    with bind_audit_settings(options):
+        return await _run_configured_audit(args, scan_kind, hosts, public_hosts, ports, console)
+
+
+async def _run_configured_audit(
+    args: argparse.Namespace,
+    scan_kind: str,
+    hosts: list[str],
+    public_hosts: list[str],
+    ports: dict[str, list[int]],
+    console: Console,
+) -> int:
+    from rich.progress import BarColumn, Progress, SpinnerColumn, TextColumn, TimeElapsedColumn
+
+    options = get_settings()
+    safe = options.safe_mode
     if safe and args.deep:
         console.print("[yellow]--safe-mode disables --deep shell/path probes[/yellow]")
-    caps = settings.capabilities
+    caps = options.capabilities
     cap_dict = caps.as_dict()
     cap_warnings = caps.warnings
     started = datetime.now(UTC).isoformat()
     console.print(f"[dim]ports {_port_note(ports) or '(none)'}[/dim]\n")
 
     if scan_kind == "host":
-        if settings.dual_stack and not re.match(r"^\d+\.\d+\.\d+\.\d+$", args.target):
+        if options.dual_stack and not re.match(r"^\d+\.\d+\.\d+\.\d+$", args.target):
             ipv4_addrs, ipv6_addrs = _resolve_dual_stack(args.target)
             dual_addrs = list(dict.fromkeys([*ipv4_addrs, *ipv6_addrs]))
             if not dual_addrs:
@@ -1068,19 +657,15 @@ async def run_audit(args: argparse.Namespace) -> int:
             TimeElapsedColumn(),
             console=console,
         ) as progress:
-            jobs = _probe_jobs(ip, ports, args, include_shodan=True)
-            task_id = progress.add_task("Auditing target…", total=len(jobs))
             report = await _audit_host(
                 ip,
                 args,
                 ports,
                 include_shodan=True,
                 progress=progress,
-                task_id=task_id,
                 capabilities=cap_dict,
                 capability_warnings=cap_warnings,
                 target=args.target,
-                jobs=jobs,
             )
         render(report, console=console, verbose=args.verbose)
         _write_report(report, args, ip, console)
@@ -1118,7 +703,7 @@ async def run_audit(args: argparse.Namespace) -> int:
             "started_at": started,
             "finished_at": finished,
             "notes": notes,
-            "hosts": [_report_payload_for(r) for r in reports],
+            "hosts": [_report_payload(r) for r in reports],
         }
         suffix = {"html": ".html", "csv": ".csv", "markdown": ".md"}[args.format]
         dest = _with_export_suffix(out, suffix)

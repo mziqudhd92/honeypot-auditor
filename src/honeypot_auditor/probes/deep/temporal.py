@@ -5,12 +5,13 @@ from __future__ import annotations
 import statistics
 import time
 from contextlib import suppress
+from contextvars import copy_context
 from datetime import UTC
 from email.utils import parsedate_to_datetime
 
 from honeypot_auditor.models import Indicator, skipped_indicator
 from honeypot_auditor.netutil import tcp_transact
-from honeypot_auditor.settings import settings
+from honeypot_auditor.settings import get_settings
 
 _CLOCK_SKEW_ABS = 300.0  # 5 minutes
 
@@ -20,7 +21,9 @@ def probe_latency_distribution(host: str, port: int, samples: int = 8) -> list[I
     timings: list[float] = []
     for _ in range(samples):
         start = time.monotonic()
-        raw, err = tcp_transact(host, port, b"", recv_first=True, timeout=settings.timeout_seconds)
+        raw, err = tcp_transact(
+            host, port, b"", recv_first=True, timeout=get_settings().timeout_seconds
+        )
         elapsed = time.monotonic() - start
         if err and not raw:
             break
@@ -74,7 +77,7 @@ def _service_rtt(host: str, port: int, *, http: bool = False) -> float | None:
         port,
         payload,
         recv_first=recv_first,
-        timeout=settings.timeout_seconds,
+        timeout=get_settings().timeout_seconds,
     )
     elapsed = time.monotonic() - start
     if err and not raw:
@@ -95,7 +98,7 @@ def probe_latency_under_load(
     """
     from concurrent.futures import ThreadPoolExecutor, as_completed
 
-    if settings.safe_mode:
+    if get_settings().safe_mode:
         return [
             skipped_indicator(
                 "deep.latency_under_load",
@@ -106,7 +109,7 @@ def probe_latency_under_load(
             )
         ]
 
-    n = max(4, min(workers, settings.max_concurrent, 16))
+    n = max(4, min(workers, get_settings().max_concurrent, 16))
     baseline: list[float] = []
     for _ in range(3):
         rtt = _service_rtt(host, port, http=http)
@@ -128,7 +131,9 @@ def probe_latency_under_load(
 
     concurrent: list[float] = []
     with ThreadPoolExecutor(max_workers=n) as pool:
-        futures = [pool.submit(_service_rtt, host, port, http=http) for _ in range(n)]
+        futures = [
+            pool.submit(copy_context().run, _service_rtt, host, port, http=http) for _ in range(n)
+        ]
         for fut in as_completed(futures):
             try:
                 rtt = fut.result()
@@ -192,7 +197,7 @@ def probe_idle_accept(host: str, port: int, n: int = 10) -> list[Indicator]:
             start = time.monotonic()
             try:
                 sock = socket.create_connection(
-                    (host, port), timeout=min(1.5, settings.timeout_seconds)
+                    (host, port), timeout=min(1.5, get_settings().timeout_seconds)
                 )
                 socks.append(sock)
                 accepted += 1
@@ -244,7 +249,7 @@ def _sample_http_dates(host: str, port: int, samples: int = 3) -> list[str]:
                 # Certificate validity is evidence, so untrusted target certificates must remain observable.
                 resp = requests.get(  # nosec B501  # nosemgrep: python.requests.security.disabled-cert-validation.disabled-cert-validation
                     f"{scheme}://{host}:{port}/",
-                    timeout=settings.timeout_seconds,
+                    timeout=get_settings().timeout_seconds,
                     allow_redirects=False,
                     verify=False,
                     proxies=configure_requests_proxy() or None,
@@ -278,7 +283,7 @@ def _sample_smb_system_time(host: str, port: int) -> float | None:
     except ImportError:
         return None
     try:
-        facts = smb_negotiate_facts(host, port, timeout=max(1, int(settings.timeout_seconds)))
+        facts = smb_negotiate_facts(host, port, timeout=max(1, int(get_settings().timeout_seconds)))
     except Exception:
         return None
     if not isinstance(facts, dict):
@@ -358,7 +363,7 @@ def probe_egress_silence(host: str, ssh_port: int) -> list[Indicator]:
     lookup_name = "hpaudit-egress.invalid"
     cmd = f"getent hosts {lookup_name} 2>/dev/null || nslookup {lookup_name} 2>&1 | head -3"
     try:
-        out, exec_err, _ = ssh_exec(client, cmd, timeout=max(4.0, settings.timeout_seconds))
+        out, exec_err, _ = ssh_exec(client, cmd, timeout=max(4.0, get_settings().timeout_seconds))
     finally:
         with suppress(Exception):
             client.close()

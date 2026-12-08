@@ -22,7 +22,7 @@ from honeypot_auditor.probes.shell_cti import (
     whoami_matches_lure,
 )
 from honeypot_auditor.proxy_transport import paramiko_proxy_sock
-from honeypot_auditor.settings import settings
+from honeypot_auditor.settings import get_settings
 from honeypot_auditor.sshutil import (
     configure_paramiko_logging,
     probe_ssh_auth_methods,
@@ -64,7 +64,7 @@ def _capture_ssh_handshake(host: str, port: int) -> tuple[str, object | None, by
         port,
         _CLIENT_BANNER,
         recv_first=True,
-        timeout=max(4.0, settings.timeout_seconds),
+        timeout=max(4.0, get_settings().timeout_seconds),
         max_bytes=16384,
     )
     banner, kex = capture_server_kexinit(raw or b"")
@@ -179,13 +179,13 @@ def probe_ssh(host: str, port: int) -> list[Indicator]:
         "port": port,
         "username": user,
         "password": password,
-        "timeout": settings.timeout_seconds,
-        "banner_timeout": settings.timeout_seconds,
-        "auth_timeout": settings.timeout_seconds,
+        "timeout": get_settings().timeout_seconds,
+        "banner_timeout": get_settings().timeout_seconds,
+        "auth_timeout": get_settings().timeout_seconds,
         "allow_agent": False,
         "look_for_keys": False,
     }
-    proxy_sock = paramiko_proxy_sock(host, port, settings.timeout_seconds)
+    proxy_sock = paramiko_proxy_sock(host, port, get_settings().timeout_seconds)
     if proxy_sock is not None:
         connect_kwargs["sock"] = proxy_sock
     try:
@@ -452,7 +452,7 @@ def _ssh_direct_tcpip_probe(client) -> tuple[bool, str]:
             "direct-tcpip",
             ("127.0.0.1", 9),
             ("127.0.0.1", 0),
-            timeout=min(4.0, settings.timeout_seconds),
+            timeout=min(4.0, get_settings().timeout_seconds),
         )
     except Exception as exc:
         return False, f"direct-tcpip rejected ({exc})"
@@ -484,7 +484,7 @@ def _ssh_exec(client, command: str) -> str:
     try:
         # Callers supply only fixed probe commands and hex-generated canary paths.
         _stdin, stdout, stderr = client.exec_command(  # nosec B601
-            command, timeout=settings.timeout_seconds
+            command, timeout=get_settings().timeout_seconds
         )
         out = stdout.read().decode("utf-8", "replace")
         err = stderr.read().decode("utf-8", "replace")
@@ -503,7 +503,7 @@ def _ssh_interactive(client, commands: list[str]) -> str:
     try:
         with suppress(Exception):
             chan.settimeout(1.0)
-            deadline = time.monotonic() + min(8.0, max(3.0, settings.timeout_seconds * 2.0))
+            deadline = time.monotonic() + min(8.0, max(3.0, get_settings().timeout_seconds * 2.0))
             for cmd in commands:
                 sent = False
                 while time.monotonic() < deadline:

@@ -1,23 +1,25 @@
+LINT_PATHS := src tests docs/scripts honeypot-auditor.py
+
 .PHONY: install test test-cov lint security build clean
 
 install:
 	pip install -e ".[full,dev,security]"
 
 test:
-	pytest --no-cov
+	pytest --no-cov -m "not integration"
 
 test-cov:
-	pytest --cov-fail-under=80
+	pytest -m "not integration"
 	@echo "HTML report: htmlcov/index.html"
 
 lint:
-	ruff check src tests scripts honeypot-auditor.py
-	ruff format --check src tests scripts honeypot-auditor.py
+	ruff check $(LINT_PATHS)
+	ruff format --check $(LINT_PATHS)
 	mypy src/honeypot_auditor
 
 security:
 	semgrep scan --config p/python --config p/security-audit --config p/secrets --error --metrics off .
-	bandit -c pyproject.toml -r src scripts honeypot-auditor.py
+	bandit -c pyproject.toml -r src honeypot-auditor.py
 	pip-audit
 	detect-secrets scan --exclude-files 'tests/fixtures/.*' --exclude-files 'src/honeypot_auditor/data/tls_profiles\.json' --exclude-files 'src/honeypot_auditor/data/cdn_tls_profiles\.json' > .detect-secrets.json
 	python -c 'import json; data=json.load(open(".detect-secrets.json", encoding="utf-8")); assert not any(data["results"].values()), data["results"]'

@@ -7,32 +7,25 @@ on:
 
 permissions:
   contents: read
-  id-token: write
 
 jobs:
+  verify:
+    uses: ./.github/workflows/verify-release.yml
+    with:
+      tag: ${{ github.ref_name }}
+      revision: ${{ github.sha }}
+      upload-python: true
+
   publish:
+    needs: verify
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     environment: pypi
+    permissions:
+      id-token: write
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          python-version: "3.12"
-          enable-cache: true
-      - run: uv sync --frozen --extra dev
-      - run: uv run python -m build
-      - name: Verify package data in wheel
-        run: |
-          uv run python - <<'PY'
-          import zipfile
-          from pathlib import Path
-          wheels = list(Path("dist").glob("honeypot_auditor-*.whl"))
-          assert wheels, "no wheel built"
-          with zipfile.ZipFile(wheels[0]) as zf:
-              names = zf.namelist()
-          assert any(n.endswith("signatures/core/ftp_desert.json") for n in names), names
-          assert any(n.endswith("data/tls_profiles.json") for n in names), names
-          assert any(n.endswith("data/http2_settings_profiles.json") for n in names), names
-          print("wheel package-data ok")
-          PY
+          name: python-release-distributions
+          path: dist/
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # release/v1

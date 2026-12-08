@@ -277,7 +277,7 @@ def test_offer_report_file_exports_and_reports_path(monkeypatch):
     stream = iter(["json", "custom-report.json"])
     monkeypatch.setattr(wizard.Prompt, "ask", lambda *a, **k: next(stream))
     monkeypatch.setattr(
-        "honeypot_auditor.cli._export_report",
+        "honeypot_auditor.reporters.export_report.export_report",
         lambda report, path, fmt: f"/tmp/{path}",
     )
     wizard._offer_report_file(console, _report())
@@ -292,7 +292,7 @@ def test_offer_report_file_export_failure_is_reported(monkeypatch):
     def _boom(report, path, fmt):
         raise OSError("disk full")
 
-    monkeypatch.setattr("honeypot_auditor.cli._export_report", _boom)
+    monkeypatch.setattr("honeypot_auditor.reporters.export_report.export_report", _boom)
     wizard._offer_report_file(console, _report())
     assert "export failed" in buf.getvalue() and "disk full" in buf.getvalue()
 

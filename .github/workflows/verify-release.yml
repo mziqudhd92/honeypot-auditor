@@ -1,0 +1,88 @@
+name: Verify release
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
+      revision:
+        required: false
+        type: string
+      upload-python:
+        required: false
+        type: boolean
+        default: false
+    outputs:
+      revision:
+        value: ${{ jobs.verify.outputs.revision }}
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      revision: ${{ steps.version.outputs.revision }}
+    steps:
+      - name: Validate release tag
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
+            echo "Expected a release tag in the form vX.Y.Z" >&2
+            exit 1
+          }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.revision || format('refs/tags/{0}', inputs.tag) }}
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+        with:
+          python-version: "3.12"
+          enable-cache: true
+      - name: Verify package version
+        id: version
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          VERSION="$(python -c 'import tomllib; from pathlib import Path; print(tomllib.loads(Path("pyproject.toml").read_text())["project"]["version"])')"
+          test "$TAG" = "v$VERSION" || { echo "Tag $TAG does not match package version $VERSION" >&2; exit 1; }
+          echo "revision=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Test and lint release
+        run: |
+          uv sync --locked --extra full --extra dev
+          uv run --no-sync pytest -m "not integration"
+          uv run --no-sync make lint
+      - name: Build and smoke-test distributions
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          uv run --no-sync python -m build
+          uv pip install --no-deps --force-reinstall dist/*.whl
+          cd "$RUNNER_TEMP"
+          "$GITHUB_WORKSPACE/.venv/bin/python" -m honeypot_auditor --version | grep -Fx "honeypot-auditor ${TAG#v}"
+          "$GITHUB_WORKSPACE/.venv/bin/python" - <<'PY'
+          from importlib.resources import files
+
+          root = files("honeypot_auditor")
+          for resource in (
+              "data/tls_profiles.json",
+              "data/cdn_tls_profiles.json",
+              "data/http2_settings_profiles.json",
+              "data/xp/XP.css",
+              "data/xp/LICENSE-XP.css.txt",
+              "data/xp/FONT-NOTICES.md",
+              "signatures/core/ftp_desert.json",
+          ):
+              assert root.joinpath(resource).is_file(), resource
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: inputs.upload-python
+        with:
+          name: python-release-distributions
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7

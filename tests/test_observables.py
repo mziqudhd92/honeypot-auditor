@@ -84,9 +84,9 @@ def _inds() -> list[Indicator]:
 
 def test_collect_observables_from_fixture_indicators():
     obs = collect_observables(_inds())
-    assert (
-        obs["ssh"]["hassh_server"] == "aabbccddeeff00112233445566778899"
-    )  # pragma: allowlist secret
+    # Synthetic HASSH fixture.
+    expected_hassh = "aabbccddeeff00112233445566778899"  # pragma: allowlist secret
+    assert obs["ssh"]["hassh_server"] == expected_hassh
     assert obs["tls"]["ja3s"] == "cafebabedeadbeefcafebabedeadbeef"  # pragma: allowlist secret
     assert obs["tls"]["ja4s"] == "t130200_1301_0000"
     assert obs["tls"]["cert_sha256"] == _FAKE_CERT_SHA256

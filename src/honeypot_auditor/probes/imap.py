@@ -22,7 +22,7 @@ from honeypot_auditor.models import Indicator, skipped_indicator
 from honeypot_auditor.netutil import closed_reason
 from honeypot_auditor.probes.common import is_safe_mode, random_creds, skip_suite
 from honeypot_auditor.proxy_transport import create_connection, create_tls_connection
-from honeypot_auditor.settings import settings
+from honeypot_auditor.settings import get_settings
 
 _IMAP_SKIP = (
     ("imap.arbitrary_auth", "IMAP accepts two random LOGIN pairs", "arbitrary_auth"),
@@ -96,7 +96,7 @@ def _read_line(sock) -> str:
 
 
 def _open_socket(host: str, port: int):
-    timeout = settings.timeout_seconds
+    timeout = get_settings().timeout_seconds
     if int(port) in _TLS_PORTS:
         return create_tls_connection(host, port, timeout)
     return create_connection(host, port, timeout)

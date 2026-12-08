@@ -19,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.11", "3.12", "3.14"]
+        python-version: ["3.11", "3.12", "3.13", "3.14"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
@@ -48,11 +48,17 @@ jobs:
       - name: Install
         run: uv sync --frozen --extra full --extra dev
       - name: Pytest with coverage gate
-        # Must match [tool.coverage.report] fail_under in pyproject.toml and the
-        # Makefile test-cov gate — keep all three in sync.
-        run: uv run pytest --cov-fail-under=80 -m "not integration"
-      - name: Type check
-        run: uv run mypy src/honeypot_auditor
+        run: uv run --no-sync make test-cov
+      - name: Lint, format and type checks
+        run: uv run --no-sync make lint
+      - name: Verify the action installs from its own checkout
+        run: |
+          uv venv --seed --python .venv/bin/python "$RUNNER_TEMP/action-env"
+          mkdir "$RUNNER_TEMP/action-consumer"
+          cd "$RUNNER_TEMP/action-consumer"
+          printf 'deliberately invalid caller project\n' > pyproject.toml
+          PATH="$RUNNER_TEMP/action-env/bin:$PATH" bash "$GITHUB_WORKSPACE/.github/action/install.sh"
+          "$RUNNER_TEMP/action-env/bin/python" -m honeypot_auditor --version
       - name: Upload coverage reports
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

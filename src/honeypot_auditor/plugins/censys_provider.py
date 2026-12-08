@@ -9,7 +9,7 @@ from urllib.request import Request
 from honeypot_auditor.config import USER_AGENT
 from honeypot_auditor.models import Indicator, skipped_indicator
 from honeypot_auditor.probes.history_intel import evaluate_sudden_buffet, project_history_row
-from honeypot_auditor.settings import settings
+from honeypot_auditor.settings import get_settings
 
 _CENSYS_HOST_URL = "https://search.censys.io/api/v2/hosts/{ip}"
 
@@ -58,7 +58,7 @@ def censys_provider(ip: str, api_key: str | None) -> list[Indicator]:
         with allowlisted_urlopen(  # nosec B310  # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
             req,
             allowed_hosts=frozenset({"search.censys.io"}),
-            timeout=min(8.0, settings.timeout_seconds),
+            timeout=min(8.0, get_settings().timeout_seconds),
         ) as resp:
             raw = resp.read(512_000 + 1)
             if len(raw) > 512_000:

@@ -24,7 +24,7 @@ from honeypot_auditor.config import (
 from honeypot_auditor.models import Indicator, optional_import
 from honeypot_auditor.netutil import closed_reason
 from honeypot_auditor.probes.common import random_creds, skip_suite
-from honeypot_auditor.settings import settings
+from honeypot_auditor.settings import get_settings
 
 _SMTP_SKIP = (
     ("smtp.open_relay", "SMTP accepts arbitrary external RCPT TO", "arbitrary_auth"),
@@ -84,7 +84,7 @@ def probe_smtp(host: str, port: int) -> list[Indicator]:
             smtp.quit()
         tls_code, tls_error = 0, ""
         if "starttls" in ehlo_text.lower():
-            tls_code, tls_error = _smtp_starttls_probe(host, port, settings.timeout_seconds)
+            tls_code, tls_error = _smtp_starttls_probe(host, port, get_settings().timeout_seconds)
         tls_hit = match_smtp_starttls_lie(ehlo_text, tls_code, tls_error)
         accepted = 200 <= int(code) < 300
         identity_blob = f"{greeting}\n{ehlo_text}"
@@ -188,7 +188,7 @@ def _smtp_reply(ret: object, default_code: int = 0) -> tuple[int, object]:
 def _smtp_open(smtplib, host: str, port: int):
     """Connect and greet. local_hostname skips smtplib's eager socket.getfqdn()."""
     smtp = smtplib.SMTP(
-        timeout=settings.timeout_seconds,
+        timeout=get_settings().timeout_seconds,
         local_hostname=SMTP_HELO,
     )
     _code, greet_msg = smtp.connect(host, port)

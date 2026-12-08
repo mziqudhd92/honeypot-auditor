@@ -9,7 +9,7 @@ from contextlib import suppress
 from honeypot_auditor.config import PROBE_PASSWORD_TEMPLATE, PROBE_USERNAME_TEMPLATE
 from honeypot_auditor.models import Indicator, skipped_indicator
 from honeypot_auditor.netutil import closed_reason, tcp_transact
-from honeypot_auditor.settings import settings
+from honeypot_auditor.settings import get_settings
 from honeypot_auditor.sshutil import random_creds, ssh_exec, try_ssh_auth
 
 _SEMANTIC_COMMANDS = (
@@ -52,7 +52,7 @@ def probe_shell_semantics(host: str, port: int) -> list[Indicator]:
                 random_values.append(out.strip())
         # sleep timing check
         _, sleep_err, sleep_elapsed = ssh_exec(
-            client, "sleep 1", timeout=max(3.0, settings.timeout_seconds)
+            client, "sleep 1", timeout=max(3.0, get_settings().timeout_seconds)
         )
         evidence_parts.append(f"sleep: t={sleep_elapsed:.3f}s err={sleep_err!r}")
         if sleep_err:
@@ -137,7 +137,7 @@ def probe_telnet_shell_semantics(host: str, port: int) -> list[Indicator]:
     )
     start = time.monotonic()
     data, err = tcp_transact(
-        host, port, payload, recv_first=True, timeout=max(5.0, settings.timeout_seconds)
+        host, port, payload, recv_first=True, timeout=max(5.0, get_settings().timeout_seconds)
     )
     elapsed = time.monotonic() - start
     if err and not data:
@@ -194,7 +194,7 @@ def probe_telnet_shell_semantics(host: str, port: int) -> list[Indicator]:
 
 def probe_shell_entropy(host: str, port: int) -> list[Indicator]:
     """Check $RANDOM variance and urandom RTT when shell auth succeeds."""
-    if settings.safe_mode:
+    if get_settings().safe_mode:
         return [
             skipped_indicator(
                 "deep.shell_entropy",
@@ -256,7 +256,7 @@ def probe_shell_entropy(host: str, port: int) -> list[Indicator]:
 
 def probe_mtime_uniformity(host: str, port: int) -> list[Indicator]:
     """Flag directory mtimes clustered within 1s (container bake artifact)."""
-    if settings.safe_mode:
+    if get_settings().safe_mode:
         return [
             skipped_indicator(
                 "deep.mtime_uniformity",
@@ -332,7 +332,7 @@ def _extract_digest(line: str) -> str:
 
 def probe_llm_hallucination(host: str, port: int) -> list[Indicator]:
     """Flag LLM/decoy tells: fake success, slow trivial cadence, hash drift."""
-    if settings.safe_mode or not settings.deep:
+    if get_settings().safe_mode or not get_settings().deep:
         return [
             skipped_indicator(
                 "deep.llm_hallucination",

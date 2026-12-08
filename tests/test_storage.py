@@ -71,3 +71,17 @@ def test_db_file_is_owner_readable_only(db):
     storage.save_report(report, db_path=db)
     mode = db.stat().st_mode & 0o777
     assert mode == 0o600
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX permissions are not enforced on Windows")
+def test_existing_directory_mode_is_preserved(tmp_path):
+    tmp_path.chmod(0o750)
+    assert storage.list_audits(db_path=tmp_path / "audits.db") == []
+    assert tmp_path.stat().st_mode & 0o777 == 0o750
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX permissions are not enforced on Windows")
+def test_new_audit_directory_is_private(tmp_path):
+    parent = tmp_path / "audit"
+    assert storage.list_audits(db_path=parent / "audits.db") == []
+    assert parent.stat().st_mode & 0o777 == 0o700

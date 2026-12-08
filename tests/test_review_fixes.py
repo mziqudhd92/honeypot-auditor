@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 from honeypot_auditor.analyzer import build_report, category_triggered
-from honeypot_auditor.cli import _passive_score_high
+from honeypot_auditor.engine import _passive_score_high
 from honeypot_auditor.models import Indicator
 from honeypot_auditor.probes import PROBE_BY_PROTOCOL
 from honeypot_auditor.probes.recon import _shodan_port_indicators
@@ -159,7 +159,7 @@ def test_passive_score_high_includes_sudden_buffet():
 def test_passive_first_confirm_forces_safe_verify():
     import argparse
 
-    from honeypot_auditor.cli import _probe_jobs
+    from honeypot_auditor.engine import _probe_jobs
 
     args = argparse.Namespace(
         deep=True,
@@ -192,9 +192,9 @@ def test_passive_first_confirm_forces_safe_verify():
     settings.safe_mode = False
     settings.deep = True
     try:
-        with patch("honeypot_auditor.cli.shodan_lookup", return_value=high):
-            with patch("honeypot_auditor.cli.PROBE_BY_PROTOCOL", {"ssh": MagicMock()}):
-                jobs = _probe_jobs(
+        with patch("honeypot_auditor.engine.shodan_lookup", return_value=high):
+            with patch("honeypot_auditor.engine.PROBE_BY_PROTOCOL", {"ssh": MagicMock()}):
+                jobs, safe_verify = _probe_jobs(
                     "203.0.113.10",
                     {"ssh": [22]},
                     args,
@@ -203,10 +203,11 @@ def test_passive_first_confirm_forces_safe_verify():
         names = [n for n, _ in jobs]
         assert any(n.startswith("ssh:") for n in names)
         assert "deep" not in names
-        assert settings.safe_mode is True
-        assert settings.deep is False
-        assert args.safe_mode is True
-        assert args.deep is False
+        assert safe_verify is True
+        assert settings.safe_mode is False
+        assert settings.deep is True
+        assert args.safe_mode is False
+        assert args.deep is True
     finally:
         (
             settings.osint_only,
@@ -222,7 +223,7 @@ def test_passive_first_confirm_aligns_report_notes_and_deep_flag():
     import argparse
     import asyncio
 
-    from honeypot_auditor.cli import _audit_host
+    from honeypot_auditor.engine import _audit_host
 
     args = argparse.Namespace(
         deep=True,
@@ -259,16 +260,14 @@ def test_passive_first_confirm_aligns_report_notes_and_deep_flag():
     settings.safe_mode = False
     settings.deep = True
     try:
-        with patch("honeypot_auditor.cli.shodan_lookup", return_value=high):
-            with patch("honeypot_auditor.cli.PROBE_BY_PROTOCOL", {}):
-                with patch("honeypot_auditor.cli.evaluate_signatures", return_value=[]):
+        with patch("honeypot_auditor.engine.shodan_lookup", return_value=high):
+            with patch("honeypot_auditor.engine.PROBE_BY_PROTOCOL", {}):
+                with patch("honeypot_auditor.engine.evaluate_signatures", return_value=[]):
                     report = asyncio.run(_audit_host("203.0.113.10", args, {}, include_shodan=True))
         assert report.notes and any("deep=False" in n for n in report.notes)
         assert any("passive-first-confirm" in n for n in report.notes)
-        # build_report stores deep on the report via the deep kwarg — check score path
-        # by ensuring notes reflect settings after confirm.
-        assert args.deep is False
-        assert settings.deep is False
+        assert args.deep is True
+        assert settings.deep is True
     finally:
         (
             settings.osint_only,
@@ -282,7 +281,7 @@ def test_passive_first_confirm_aligns_report_notes_and_deep_flag():
 def test_passive_first_low_score_does_not_force_safe_on_confirm():
     import argparse
 
-    from honeypot_auditor.cli import _probe_jobs
+    from honeypot_auditor.engine import _probe_jobs
 
     args = argparse.Namespace(
         deep=True,
@@ -315,9 +314,9 @@ def test_passive_first_low_score_does_not_force_safe_on_confirm():
     settings.safe_mode = False
     settings.deep = True
     try:
-        with patch("honeypot_auditor.cli.shodan_lookup", return_value=low):
-            with patch("honeypot_auditor.cli.PROBE_BY_PROTOCOL", {"ssh": MagicMock()}):
-                jobs = _probe_jobs(
+        with patch("honeypot_auditor.engine.shodan_lookup", return_value=low):
+            with patch("honeypot_auditor.engine.PROBE_BY_PROTOCOL", {"ssh": MagicMock()}):
+                jobs, safe_verify = _probe_jobs(
                     "203.0.113.10",
                     {"ssh": [22]},
                     args,
@@ -326,6 +325,7 @@ def test_passive_first_low_score_does_not_force_safe_on_confirm():
         names = [n for n, _ in jobs]
         assert any(n.startswith("ssh:") for n in names)
         assert "deep" in names
+        assert safe_verify is False
         assert settings.safe_mode is False
         assert settings.deep is True
         assert args.safe_mode is False
@@ -342,7 +342,7 @@ def test_passive_first_low_score_does_not_force_safe_on_confirm():
 def test_passive_first_confirm_with_high_passive_score():
     import argparse
 
-    from honeypot_auditor.cli import _probe_jobs
+    from honeypot_auditor.engine import _probe_jobs
 
     args = argparse.Namespace(
         deep=True,
@@ -375,17 +375,18 @@ def test_passive_first_confirm_with_high_passive_score():
     settings.safe_mode = False
     settings.deep = True
     try:
-        with patch("honeypot_auditor.cli.shodan_lookup", return_value=high):
-            with patch("honeypot_auditor.cli.PROBE_BY_PROTOCOL", {"ssh": MagicMock()}):
-                jobs = _probe_jobs(
+        with patch("honeypot_auditor.engine.shodan_lookup", return_value=high):
+            with patch("honeypot_auditor.engine.PROBE_BY_PROTOCOL", {"ssh": MagicMock()}):
+                jobs, safe_verify = _probe_jobs(
                     "203.0.113.10",
                     {"ssh": [22]},
                     args,
                     include_shodan=True,
                 )
         assert "deep" not in [n for n, _ in jobs]
-        assert settings.safe_mode is True
-        assert args.deep is False
+        assert safe_verify is True
+        assert settings.safe_mode is False
+        assert args.deep is True
     finally:
         (
             settings.osint_only,
@@ -437,6 +438,7 @@ def test_dual_stack_mismatch_rebuilds_score():
     import argparse
 
     from honeypot_auditor.cli import _audit_dual_stack
+    from honeypot_auditor.settings import get_settings
 
     args = argparse.Namespace(
         deep=False,
@@ -475,6 +477,7 @@ def test_dual_stack_mismatch_rebuilds_score():
                 Indicator(id="static.t", title="s", category="static_signature", triggered=True),
             ]
         else:
+            assert get_settings().safe_mode
             indicators = []
         return build_report(
             target=ip,
@@ -485,6 +488,7 @@ def test_dual_stack_mismatch_rebuilds_score():
             started_at="t0",
             finished_at="t1",
             deep=False,
+            safe_mode=True,
         )
 
     with patch(
@@ -494,3 +498,5 @@ def test_dual_stack_mismatch_rebuilds_score():
             report = asyncio.run(_audit_dual_stack("example.com", args, ports))
     assert any(i.id == "info.ip_version_mismatch" for i in report.triggered())
     assert report.score != 0
+    assert report.safe_mode
+    assert not report.deep

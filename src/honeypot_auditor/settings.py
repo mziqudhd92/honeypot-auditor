@@ -1,15 +1,11 @@
-"""Runtime settings (set once per CLI invocation).
-
-Per-audit overrides for ``safe_mode`` / proxy ride on :mod:`contextvars` so
-concurrent SDK audits cannot race process-global flags mid-probe.
-"""
+"""Runtime configuration scoped to an audit and its workers."""
 
 from __future__ import annotations
 
 from collections.abc import Iterator
 from contextlib import contextmanager
-from contextvars import ContextVar, Token
-from dataclasses import dataclass, field
+from contextvars import ContextVar
+from dataclasses import dataclass, field, replace
 from enum import StrEnum
 
 from honeypot_auditor.capabilities import Capabilities, probe_capabilities
@@ -44,52 +40,50 @@ class Settings:
     capabilities: Capabilities = field(default_factory=probe_capabilities)
 
 
+# Defaults for low-level probe calls made outside an audit.
 settings = Settings()
+_audit_settings: ContextVar[Settings | None] = ContextVar("audit_settings", default=None)
 
-_ctx_safe_mode: ContextVar[bool | None] = ContextVar("hpa_safe_mode", default=None)
-_ctx_proxy_url: ContextVar[str | None] = ContextVar("hpa_proxy_url", default=None)
-_ctx_proxy_allow_local_dns: ContextVar[bool | None] = ContextVar(
-    "hpa_proxy_allow_local_dns", default=None
-)
+
+def get_settings() -> Settings:
+    return _audit_settings.get() or settings
 
 
 def effective_safe_mode() -> bool:
-    override = _ctx_safe_mode.get()
-    return bool(settings.safe_mode if override is None else override)
+    return get_settings().safe_mode
 
 
 def effective_proxy_url() -> str:
-    override = _ctx_proxy_url.get()
-    return settings.proxy_url if override is None else override
+    return get_settings().proxy_url
 
 
 def effective_proxy_allow_local_dns() -> bool:
-    override = _ctx_proxy_allow_local_dns.get()
-    return bool(settings.proxy_allow_local_dns if override is None else override)
+    return get_settings().proxy_allow_local_dns
 
 
 @contextmanager
 def bind_audit_settings(
+    options: Settings | None = None,
     *,
     safe_mode: bool | None = None,
     proxy_url: str | None = None,
     proxy_allow_local_dns: bool | None = None,
 ) -> Iterator[None]:
-    """Bind per-audit safe/proxy settings for the current context (and worker threads)."""
-    tokens: list[Token] = []
-    if safe_mode is not None:
-        tokens.append(_ctx_safe_mode.set(bool(safe_mode)))
-    if proxy_url is not None:
-        tokens.append(_ctx_proxy_url.set(str(proxy_url)))
-    if proxy_allow_local_dns is not None:
-        tokens.append(_ctx_proxy_allow_local_dns.set(bool(proxy_allow_local_dns)))
+    """Bind a configuration snapshot for this task and its worker context."""
+    base = options or get_settings()
+    token = _audit_settings.set(
+        replace(
+            base,
+            safe_mode=base.safe_mode if safe_mode is None else safe_mode,
+            proxy_url=base.proxy_url if proxy_url is None else proxy_url,
+            proxy_allow_local_dns=(
+                base.proxy_allow_local_dns
+                if proxy_allow_local_dns is None
+                else proxy_allow_local_dns
+            ),
+        )
+    )
     try:
         yield
     finally:
-        # Reset in reverse bind order; vars are known.
-        if proxy_allow_local_dns is not None:
-            _ctx_proxy_allow_local_dns.reset(tokens.pop())
-        if proxy_url is not None:
-            _ctx_proxy_url.reset(tokens.pop())
-        if safe_mode is not None:
-            _ctx_safe_mode.reset(tokens.pop())
+        _audit_settings.reset(token)

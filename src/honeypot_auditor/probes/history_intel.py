@@ -16,7 +16,7 @@ from honeypot_auditor.config.history_families import (
     PORT_FAMILY,
 )
 from honeypot_auditor.models import Indicator, skipped_indicator
-from honeypot_auditor.settings import settings
+from honeypot_auditor.settings import get_settings
 
 # Documented host endpoint with history=true (not a separate /history path).
 SHODAN_HISTORY_URL = "https://api.shodan.io/shodan/host/{ip}"
@@ -191,7 +191,11 @@ def fetch_shodan_history(
         return [], "refusing history URL outside HTTPS Shodan API allowlist"
     full = url + "?" + urlencode({"key": api_key, "history": "true"})
     req = Request(full, headers={"User-Agent": USER_AGENT})
-    to = timeout if timeout is not None else min(HISTORY_TIMEOUT_SECONDS, settings.timeout_seconds)
+    to = (
+        timeout
+        if timeout is not None
+        else min(HISTORY_TIMEOUT_SECONDS, get_settings().timeout_seconds)
+    )
     try:
         from honeypot_auditor.allowlist_http import allowlisted_urlopen
 

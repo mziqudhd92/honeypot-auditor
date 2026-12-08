@@ -113,8 +113,8 @@ It is for authorized defensive research, lab validation, and purple-team work on
 - Pass `target` / `preset` only from trusted workflow inputs. Values are validated
   against a strict allowlist before argv construction.
 - Public targets require `confirm_authorized: true` (same as CLI `--confirm-authorized`).
-- Prefer installing from the checked-out repo (`pip install -e ".[full]"`) so CI uses
-  the same package data as the commit under test.
+- The composite action installs the auditor from its own action revision. Pin that
+  revision to a full commit SHA in consumer workflows.
 
 ## Safe defaults
 

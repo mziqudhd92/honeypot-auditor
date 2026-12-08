@@ -7,7 +7,7 @@ from pathlib import Path
 
 from honeypot_auditor.httpwire import parse_header_names
 from honeypot_auditor.models import Indicator
-from honeypot_auditor.settings import settings
+from honeypot_auditor.settings import get_settings
 from honeypot_auditor.signatures.loader import (
     SignaturePack,
     SignatureRule,
@@ -20,7 +20,7 @@ _log = logging.getLogger(__name__)
 
 
 def _load_active_pack() -> SignaturePack:
-    if settings.signature_pack == "core":
+    if get_settings().signature_pack == "core":
         return load_core_pack()
     contrib = Path(__file__).resolve().parents[1] / "signatures" / "contrib"
     if contrib.is_dir():
@@ -70,7 +70,7 @@ def evaluate_signatures(indicators: list[Indicator]) -> list[Indicator]:
     if not pack.rules:
         _log.warning(
             "signature pack %r has no rules (missing package data?)",
-            getattr(pack, "name", settings.signature_pack),
+            getattr(pack, "name", get_settings().signature_pack),
         )
         return []
     out: list[Indicator] = []

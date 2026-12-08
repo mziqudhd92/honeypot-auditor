@@ -25,6 +25,7 @@ RUN uv sync --frozen --extra full --no-dev --no-editable \
 
 # Reports default to the CWD; /app is writable by the runtime user.
 USER auditor
+RUN honeypot-auditor --version
 
 ENTRYPOINT ["honeypot-auditor"]
 CMD ["--help"]

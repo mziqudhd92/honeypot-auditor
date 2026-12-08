@@ -99,7 +99,7 @@ Every finished audit is stored locally, before you see the result:
 
 - **Database location:** `~/.honeypot-auditor/audits.db`
   (override with the `HONEYPOT_AUDITOR_DB` environment variable — useful for
-  tests or a shared lab folder)
+  tests or a shared lab folder). Existing parent-directory permissions are preserved.
 - **Audit history** groups saved rows by resolved IP. Expand a host to see its
   audits newest-first, then press **Open** for the full report (JSON/HTML/CSV/MD
   downloads included).
@@ -126,10 +126,14 @@ so terminal and browser runs appear in one history.
 | **Host-header guard** | Requests with a non-local `Host` header (e.g. a DNS-rebinding attempt for `127.0.0.1.evil.com`) are rejected with 403. |
 | **No HTML injection** | Report data (banners, evidence, probe output) is rendered in the browser with `textContent` only — never `innerHTML`. |
 | **CSP + nosniff** | Responses carry `Content-Security-Policy: default-src 'self'` and `X-Content-Type-Options: nosniff`. |
-| **Serialized audits** | One audit at a time; overlapping requests cannot race the engine's probe settings. |
+| **Serialized audits** | The UI serves one audit at a time to limit simultaneous work. The engine isolates settings for every audit. |
 
-The stylesheet and pixel fonts are vendored into the package (XP.css 0.2.6,
-MIT) — the UI works fully offline, no CDN calls.
+The UI works offline using bundled assets. XP.css 0.2.6 is MIT-licensed, and its
+fonts carry their own terms. [Stylesheet license](https://github.com/mziqudhd92/honeypot-auditor/blob/main/src/honeypot_auditor/data/xp/LICENSE-XP.css.txt) ·
+[Font notices](https://github.com/mziqudhd92/honeypot-auditor/blob/main/src/honeypot_auditor/data/xp/FONT-NOTICES.md)
+
+Clients calling `POST /api/audit` must send JSON booleans for `deep` and
+`confirm_authorized`. Both default to `false` when omitted.
 
 ## Troubleshooting
 

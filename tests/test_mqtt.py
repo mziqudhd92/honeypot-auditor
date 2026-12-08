@@ -165,7 +165,7 @@ def test_mqtt_message_bus_missing_route():
     sub = ScriptedSocket(_connack(0), _suback(), b"")  # no routed publish
     pub = ScriptedSocket(_connack(0))
     with patch.object(mqtt, "create_connection", side_effect=[sub, pub]):
-        with patch.object(mqtt.settings, "timeout_seconds", 0.05):
+        with patch.object(settings, "timeout_seconds", 0.05):
             hit, skipped, detail, _ = mqtt._message_bus_check("127.0.0.1", 1883, _anon_builder)
     assert hit and not skipped
     assert "no routed PUBLISH" in detail
@@ -242,7 +242,7 @@ def test_mqtt_message_bus_delayed_canary_is_clean():
     with patch.object(mqtt, "build_publish", side_effect=capture_publish):
         with patch.object(mqtt, "create_connection", side_effect=[sub, pub]):
             with patch.object(mqtt, "_POLL_SLICE", 0.01):
-                with patch.object(mqtt.settings, "timeout_seconds", 0.5):
+                with patch.object(settings, "timeout_seconds", 0.5):
                     hit, skipped, detail, _ = mqtt._message_bus_check(
                         "127.0.0.1", 1883, _anon_builder
                     )
@@ -256,7 +256,7 @@ def test_mqtt_session_resume_hollow():
     resume = ScriptedSocket(_connack(0, session_present=1), b"")  # claim session, no delivery
     peer = ScriptedSocket(_connack(0))
     with patch.object(mqtt, "create_connection", side_effect=[setup, resume, peer]):
-        with patch.object(mqtt.settings, "timeout_seconds", 0.05):
+        with patch.object(settings, "timeout_seconds", 0.05):
             hit, skipped, detail, _ = mqtt._session_resume_check("127.0.0.1", 1883, _anon_builder)
     assert hit and not skipped
     assert "session_present=1" in detail

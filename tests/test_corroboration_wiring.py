@@ -7,7 +7,7 @@ import asyncio
 from unittest.mock import patch
 
 from honeypot_auditor.analyzer import has_ungated_corroboration
-from honeypot_auditor.cli import _audit_host
+from honeypot_auditor.engine import _audit_host
 from honeypot_auditor.models import Indicator
 from honeypot_auditor.settings import settings
 
@@ -79,13 +79,10 @@ def test_audit_host_passes_corroboration_into_deep_probes():
     settings.deep = True
     try:
         with (
-            patch("honeypot_auditor.cli.run_deep_probes", side_effect=fake_deep),
+            patch("honeypot_auditor.engine.run_deep_probes", side_effect=fake_deep),
             patch(
-                "honeypot_auditor.cli._probe_jobs",
-                return_value=[
-                    ("ssh:22", lambda: basic),
-                    ("deep", lambda: []),  # placeholder removed by orchestrator
-                ],
+                "honeypot_auditor.engine._probe_jobs",
+                return_value=([("ssh:22", lambda: basic), ("deep", lambda: [])], False),
             ),
         ):
             report = asyncio.run(

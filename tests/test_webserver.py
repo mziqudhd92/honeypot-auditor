@@ -89,6 +89,25 @@ def test_audit_run_persists_to_sqlite(server):
     assert str(payload["audit_id"]).encode() in body
 
 
+@pytest.mark.parametrize("field", ["deep", "confirm_authorized"])
+@pytest.mark.parametrize("value", ["false", 1, None])
+def test_audit_requires_boolean_flags(server, monkeypatch, field, value):
+    def unexpected_audit(*args, **kwargs):
+        pytest.fail("malformed flags reached the engine")
+
+    monkeypatch.setattr("honeypot_auditor.webserver.Auditor", unexpected_audit)
+    request = urllib.request.Request(
+        server + "/api/audit",
+        data=json.dumps({"target": "127.0.0.1", field: value}).encode(),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    with pytest.raises(urllib.error.HTTPError) as excinfo:
+        urllib.request.urlopen(request, timeout=10)
+    assert excinfo.value.code == 400
+    assert "JSON booleans" in json.load(excinfo.value)["error"]
+
+
 def test_public_target_without_confirmation_is_rejected(server):
     # 1.1.1.1 is genuinely public: the engine raises PermissionError before any
     # probe is sent (note: TEST-NET ranges count as private per ipaddress.is_private).

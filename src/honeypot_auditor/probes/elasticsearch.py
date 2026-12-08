@@ -33,7 +33,7 @@ from honeypot_auditor.probes.common import (
     rtt_evidence,
     skip_suite,
 )
-from honeypot_auditor.settings import settings
+from honeypot_auditor.settings import get_settings
 
 _ES_SKIP = (
     (
@@ -212,7 +212,9 @@ def _http_exchange(
     request = (
         f"{method} {path} HTTP/1.1\r\n" + "".join(f"{k}: {v}\r\n" for k, v in hdrs.items()) + "\r\n"
     ).encode("ascii", "replace") + body
-    raw, err = tcp_transact(host, port, request, recv_first=False, timeout=settings.timeout_seconds)
+    raw, err = tcp_transact(
+        host, port, request, recv_first=False, timeout=get_settings().timeout_seconds
+    )
     if err and not raw:
         return 0, {}, b"", closed_reason(err)
     if not raw:

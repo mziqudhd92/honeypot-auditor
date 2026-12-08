@@ -8,7 +8,7 @@ from collections.abc import Mapping
 from honeypot_auditor.config import EXTENDED_PROBE_PORTS, as_port_list
 from honeypot_auditor.models import Indicator
 from honeypot_auditor.netutil import tcp_transact
-from honeypot_auditor.settings import settings
+from honeypot_auditor.settings import get_settings
 
 # Classic low-interaction honeypot stacks expose many IT lures on one host.
 _BUFFET_PROTOCOLS = (
@@ -35,7 +35,7 @@ _BUFFET_PROTOCOLS = (
 def _port_open(host: str, port: int) -> bool:
     sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     try:
-        sock.settimeout(min(1.5, settings.timeout_seconds))
+        sock.settimeout(min(1.5, get_settings().timeout_seconds))
         sock.connect((host, port))
         return True
     except OSError:

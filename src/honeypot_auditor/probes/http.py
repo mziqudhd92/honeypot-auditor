@@ -37,7 +37,7 @@ from honeypot_auditor.probes.common import (
 )
 from honeypot_auditor.proxy_detect import detect_proxy_from_headers
 from honeypot_auditor.proxy_transport import configure_requests_proxy, create_connection
-from honeypot_auditor.settings import settings
+from honeypot_auditor.settings import get_settings
 
 warnings.filterwarnings("ignore", message="Unverified HTTPS request")
 
@@ -101,7 +101,7 @@ def _probe_admin_login_skin(requests_mod, base: str) -> bool:
         try:
             admin = requests_mod.get(
                 f"{base}{path}",
-                timeout=settings.timeout_seconds,
+                timeout=get_settings().timeout_seconds,
                 allow_redirects=False,
                 headers={"User-Agent": effective_user_agent()},
                 verify=False,
@@ -131,7 +131,7 @@ def _status_code(first: str) -> int:
 
 def _tcp_accepts(host: str, port: int) -> bool:
     try:
-        with create_connection(host, port, settings.timeout_seconds):
+        with create_connection(host, port, get_settings().timeout_seconds):
             return True
     except (OSError, ImportError, TimeoutError):
         return False
@@ -212,7 +212,7 @@ def probe_http(host: str, port: int) -> list[Indicator]:
             # Certificate validity is evidence, so untrusted target certificates must remain observable.
             resp = requests.get(  # nosec B501  # nosemgrep: python.requests.security.disabled-cert-validation.disabled-cert-validation
                 f"{base}/",
-                timeout=settings.timeout_seconds,
+                timeout=get_settings().timeout_seconds,
                 allow_redirects=False,
                 headers={"User-Agent": effective_user_agent()},
                 verify=False,
@@ -252,7 +252,7 @@ def probe_http(host: str, port: int) -> list[Indicator]:
                 # Certificate validity is evidence, so untrusted target certificates must remain observable.
                 form = requests.get(  # nosec B501  # nosemgrep: python.requests.security.disabled-cert-validation.disabled-cert-validation
                     f"{base}/index.html",
-                    timeout=settings.timeout_seconds,
+                    timeout=get_settings().timeout_seconds,
                     allow_redirects=False,
                     headers={"User-Agent": effective_user_agent()},
                     verify=False,
@@ -267,7 +267,7 @@ def probe_http(host: str, port: int) -> list[Indicator]:
             # Certificate validity is evidence, so untrusted target certificates must remain observable.
             put = requests.put(  # nosec B501  # nosemgrep: python.requests.security.disabled-cert-validation.disabled-cert-validation
                 f"{base}/index.html",
-                timeout=settings.timeout_seconds,
+                timeout=get_settings().timeout_seconds,
                 headers={"User-Agent": effective_user_agent(), "Content-Length": "0"},
                 data=b"",
                 verify=False,
@@ -690,7 +690,7 @@ def _probe_c2_dynamic_backend(requests_mod, base: str) -> tuple[bool, bool, bool
         g = requests_mod.post(  # nosec B501
             f"{base}/graphql",
             json={"query": "{ __typename }"},
-            timeout=min(2.0, settings.timeout_seconds),
+            timeout=min(2.0, get_settings().timeout_seconds),
             headers={"User-Agent": effective_user_agent(), "Content-Type": "application/json"},
             verify=False,
             proxies=configure_requests_proxy() or None,
@@ -703,7 +703,7 @@ def _probe_c2_dynamic_backend(requests_mod, base: str) -> tuple[bool, bool, bool
     try:
         w = requests_mod.get(  # nosec B501
             f"{base}/",
-            timeout=min(2.0, settings.timeout_seconds),
+            timeout=min(2.0, get_settings().timeout_seconds),
             headers={
                 "User-Agent": effective_user_agent(),
                 "Connection": "Upgrade",
@@ -722,7 +722,7 @@ def _probe_c2_dynamic_backend(requests_mod, base: str) -> tuple[bool, bool, bool
     try:
         a = requests_mod.get(  # nosec B501
             f"{base}/api/v1/info",
-            timeout=min(2.0, settings.timeout_seconds),
+            timeout=min(2.0, get_settings().timeout_seconds),
             headers={"User-Agent": effective_user_agent()},
             verify=False,
             proxies=configure_requests_proxy() or None,
@@ -867,7 +867,7 @@ def _probe_http_safe(host: str, port: int) -> list[Indicator]:
             # Certificate validity is evidence, so untrusted target certificates must remain observable.
             resp = requests.get(  # nosec B501  # nosemgrep: python.requests.security.disabled-cert-validation.disabled-cert-validation
                 f"{base}/",
-                timeout=settings.timeout_seconds,
+                timeout=get_settings().timeout_seconds,
                 allow_redirects=False,
                 headers={"User-Agent": effective_user_agent()},
                 verify=False,

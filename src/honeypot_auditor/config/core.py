@@ -34,9 +34,9 @@ SMTP_RCPT_TO = "fake_user@external-domain.com"
 
 
 def effective_user_agent() -> str:
-    from honeypot_auditor.settings import ProbeProfile, settings
+    from honeypot_auditor.settings import ProbeProfile, get_settings
 
-    if settings.profile == ProbeProfile.BLEND:
-        seed = settings.seed or 0
+    if get_settings().profile == ProbeProfile.BLEND:
+        seed = get_settings().seed or 0
         return BLEND_USER_AGENTS[seed % len(BLEND_USER_AGENTS)]
     return USER_AGENT

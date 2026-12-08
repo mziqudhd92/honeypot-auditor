@@ -177,7 +177,7 @@ def _run_one(console: Console) -> None:
 
 def _offer_report_file(console: Console, report: AuditReport) -> None:
     """Optional file export: json / html / csv / markdown / sarif / stix / misp."""
-    from honeypot_auditor.cli import _export_report
+    from honeypot_auditor.reporters.export_report import export_report
 
     fmt = Prompt.ask(
         "Export a report file as",
@@ -194,7 +194,7 @@ def _offer_report_file(console: Console, report: AuditReport) -> None:
     default_path = f"honeypot-audit-{report.resolved_ip.replace(':', '_')}.{ext}"
     path = Prompt.ask("  output path", default=default_path)
     try:
-        dest = _export_report(report, path, fmt)
+        dest = export_report(report, path, fmt)
     except OSError as exc:
         console.print(f"  [red]export failed: {exc}[/red]")
         return

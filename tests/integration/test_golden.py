@@ -1,12 +1,14 @@
 """Live Docker golden fixtures (cowrie / dionaea / nginx).
 
 Requires: docker compose -f tests/fixtures/benchmark/docker-compose.yml up -d
-Skipped automatically when services are unreachable.
+Local runs skip unreachable services unless HPA_REQUIRE_GOLDEN_FIXTURES=1.
 """
 
 from __future__ import annotations
 
+import os
 import socket
+import time
 from datetime import UTC, datetime
 
 import pytest
@@ -28,10 +30,15 @@ def _port_open(host: str, port: int, timeout: float = 1.0) -> bool:
 
 
 def _require(host: str, port: int) -> None:
-    if not _port_open(host, port):
-        pytest.skip(
-            f"{host}:{port} not reachable (start tests/fixtures/benchmark/docker-compose.yml)"
-        )
+    message = f"{host}:{port} not reachable (start tests/fixtures/benchmark/docker-compose.yml)"
+    if os.environ.get("HPA_REQUIRE_GOLDEN_FIXTURES") == "1":
+        deadline = time.monotonic() + 60
+        while not _port_open(host, port):
+            if time.monotonic() >= deadline:
+                pytest.fail(message)
+            time.sleep(1)
+    elif not _port_open(host, port):
+        pytest.skip(message)
 
 
 def _report(host: str, indicators: list[Indicator], *, http_port: int) -> object:

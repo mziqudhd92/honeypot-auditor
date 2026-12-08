@@ -5,7 +5,7 @@ from __future__ import annotations
 from email.utils import formatdate
 from unittest.mock import MagicMock, patch
 
-from honeypot_auditor.cli import _apply_cli_settings, build_parser
+from honeypot_auditor.cli import _cli_settings, build_parser
 from honeypot_auditor.probes.deep.fsm import (
     probe_http_fsm,
     probe_ssh_fsm,
@@ -13,8 +13,8 @@ from honeypot_auditor.probes.deep.fsm import (
 )
 from honeypot_auditor.probes.deep.stack import probe_tls_wildcard_sni
 from honeypot_auditor.probes.deep.temporal import probe_clock_drift, probe_latency_under_load
-from honeypot_auditor.settings import settings
-from honeypot_auditor.transport import _apply_jitter
+from honeypot_auditor.settings import bind_audit_settings, settings
+from honeypot_auditor.transport import _jitter_delay
 
 
 def test_clock_drift_frozen_date():
@@ -115,17 +115,17 @@ def test_latency_under_load_safe_mode():
         assert inds[0].skipped
     finally:
         settings.safe_mode = False
-    args = build_parser().parse_args(["--target", "127.0.0.1", "--jitter", "0.25"])
-    _apply_cli_settings(args)
-    assert settings.jitter_fraction == 0.25
-    with patch("honeypot_auditor.transport.random.uniform", return_value=0.1) as uni:
-        with patch("honeypot_auditor.transport.time.sleep") as sleep:
-            settings.jitter_ms_range = None
-            settings.timeout_seconds = 4.0
-            _apply_jitter()
-            uni.assert_called()
-            sleep.assert_called_once_with(0.1)
-    settings.jitter_fraction = 0.0
+    args = build_parser().parse_args(
+        ["--target", "127.0.0.1", "--timeout", "4", "--jitter", "0.25"]
+    )
+    options = _cli_settings(args)
+    assert options.jitter_fraction == 0.25
+    with (
+        bind_audit_settings(options),
+        patch("honeypot_auditor.transport.random.uniform", return_value=0.1) as uniform,
+    ):
+        assert _jitter_delay() == 0.1
+        uniform.assert_called_once_with(0, 1.0)
 
 
 def test_tls_wildcard_sni_200():

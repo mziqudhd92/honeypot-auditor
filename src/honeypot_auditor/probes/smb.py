@@ -22,7 +22,7 @@ from honeypot_auditor.models import Indicator, skipped_indicator
 from honeypot_auditor.netutil import tcp_transact
 from honeypot_auditor.probes.common import entropy_varied_creds, skip_suite
 from honeypot_auditor.proxy_transport import create_connection
-from honeypot_auditor.settings import settings
+from honeypot_auditor.settings import get_settings
 from honeypot_auditor.smbutil import (
     collect_ntlm_challenges,
     optional_impacket,
@@ -44,7 +44,7 @@ _SMB_SKIP = (
 
 def _tcp_accepts(host: str, port: int) -> bool:
     try:
-        with create_connection(host, port, min(2.0, float(settings.timeout_seconds))):
+        with create_connection(host, port, min(2.0, float(get_settings().timeout_seconds))):
             return True
     except (OSError, ImportError, TimeoutError):
         return False
@@ -99,7 +99,7 @@ def probe_smb(host: str, port: int) -> list[Indicator]:
             protocol="smb",
         )
 
-    timeout = max(1, int(settings.timeout_seconds))
+    timeout = max(1, int(get_settings().timeout_seconds))
     summary = smb_connection_summary(host, port, timeout=timeout)
     if summary.get("login_error") and not summary.get("dialect"):
         return _smb_session_failure_indicator(host, port, summary["login_error"])
@@ -294,7 +294,7 @@ def _smb_session_failure_indicator(host: str, port: int, exc: Exception | str) -
             ),
         ]
     raw, _ = tcp_transact(
-        host, port, b"", recv_first=True, timeout=min(2.0, settings.timeout_seconds)
+        host, port, b"", recv_first=True, timeout=min(2.0, get_settings().timeout_seconds)
     )
     smb_listener = bool(raw) and (raw[:1] == b"\x00" or b"SMB" in raw[:64])
     if not smb_listener:

@@ -34,7 +34,7 @@ from honeypot_auditor.probes.common import (
 )
 from honeypot_auditor.probes.udp._engine import UDPEngine
 from honeypot_auditor.proxy_transport import create_connection
-from honeypot_auditor.settings import settings
+from honeypot_auditor.settings import get_settings
 
 OPCODE_QUERY = 0
 OPCODE_IQUERY = 1
@@ -467,7 +467,7 @@ def dns_tcp_exchange(
 ) -> DnsTcpExchange:
     """Send one length-prefixed DNS message; read up to ``max_messages`` replies."""
     if timeout is None:
-        timeout = settings.timeout_seconds
+        timeout = get_settings().timeout_seconds
     max_messages = max(1, min(int(max_messages), 3))
     try:
         with closing(create_connection(host, port, timeout)) as sock:

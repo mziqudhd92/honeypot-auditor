@@ -26,7 +26,7 @@ from honeypot_auditor.models import Indicator, skipped_indicator
 from honeypot_auditor.netutil import closed_reason
 from honeypot_auditor.probes.common import is_safe_mode, random_creds, skip_suite
 from honeypot_auditor.proxy_transport import create_connection, create_tls_connection
-from honeypot_auditor.settings import settings
+from honeypot_auditor.settings import get_settings
 
 _MQTT_SKIP = (
     ("mqtt.arbitrary_auth", "MQTT accepts two random CONNECT credential pairs", "arbitrary_auth"),
@@ -250,14 +250,14 @@ def _has_publish(data: bytes) -> bool:
 
 
 def _open_socket(host: str, port: int):
-    timeout = settings.timeout_seconds
+    timeout = get_settings().timeout_seconds
     if int(port) in _TLS_PORTS:
         return create_tls_connection(host, port, timeout)
     return create_connection(host, port, timeout)
 
 
 def _recv(sock, max_bytes: int = _MAX_RECV) -> bytes:
-    sock.settimeout(settings.timeout_seconds)
+    sock.settimeout(get_settings().timeout_seconds)
     try:
         return sock.recv(max_bytes) or b""
     except OSError:
@@ -266,7 +266,7 @@ def _recv(sock, max_bytes: int = _MAX_RECV) -> bytes:
 
 def _poll_for_canary(sock, token: bytes, *, deadline_s: float | None = None) -> bytes:
     """Poll subscriber socket until canary PUBLISH, any PUBLISH, or deadline."""
-    budget = float(settings.timeout_seconds if deadline_s is None else deadline_s)
+    budget = float(get_settings().timeout_seconds if deadline_s is None else deadline_s)
     deadline = time.monotonic() + max(0.05, budget)
     buf = bytearray()
     while time.monotonic() < deadline:

@@ -10,8 +10,8 @@ from urllib.parse import urlparse
 from honeypot_auditor.settings import (
     effective_proxy_allow_local_dns,
     effective_proxy_url,
-    settings,
 )
+from honeypot_auditor.transport import bounded_probe_timeout
 
 _PROXY_SCHEME = re.compile(r"^socks5h?://", re.I)
 
@@ -78,6 +78,7 @@ def create_connection(
     timeout: float,
 ) -> socket.socket:
     """TCP connect, optionally via configured SOCKS5 proxy."""
+    timeout = bounded_probe_timeout(timeout)
     proxy_url = resolve_proxy_url(host)
     if not proxy_url:
         sock = socket.create_connection((host, port), timeout=timeout)
@@ -101,7 +102,11 @@ def create_connection(
         password=parsed.password,
     )
     sock.settimeout(timeout)
-    sock.connect((host, port))
+    try:
+        sock.connect((host, port))
+    except OSError:
+        sock.close()
+        raise
     return sock
 
 
@@ -132,7 +137,7 @@ def create_tls_connection(host: str, port: int, timeout: float) -> socket.socket
 
 def paramiko_proxy_sock(host: str, port: int, timeout: float) -> socket.socket | None:
     """Socket for Paramiko when proxy configured."""
-    if not settings.proxy_url:
+    if not effective_proxy_url():
         return None
     return create_connection(host, port, timeout)
 
