@@ -51,6 +51,7 @@ docs/tcp/                     # this transport index (+ move stubs)
 | SIP | 5060 | 5060 | [strategies/sip](../strategies/sip/) | all three (UDP→TCP) |
 | PPTP | 1723 | 11723 | [strategies/pptp](../strategies/pptp/) | all three |
 | BGP | 179 | 1179 | [strategies/bgp](../strategies/bgp/) | all three |
+| NFS (v4+) | 2049 | 12049 | [strategies/nfs](../strategies/nfs/) | all three (TCP only) |
 | Modbus TCP | 502 | 1502 | [strategies/modbus](../strategies/modbus/) | state + static |
 | DNS | 53 | 15353 | [strategies/dns](../strategies/dns/) | all three (UDP + TCP length-prefix) |
 | SNMP | 161 / 162 | 1161 / 1162 | [strategies/snmp](../strategies/snmp/) | auth + static (UDP + TCP RFC 3430) |

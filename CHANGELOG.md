@@ -8,10 +8,14 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Added
 
+- **NFS (v4+)** on TCP/2049 (lab 12049): ONC RPC NULL façades — record-marking
+  framing, illegal version SUCCESS, dual non-NFS program SUCCESS (gated), XID
+  freeze, silent accept, stock lure. Never READ/WRITE/MOUNT/UDP/portmapper.
+  Inventory now **37** engines · **97** slots · **300** indicators. See
+  `docs/strategies/nfs/`.
 - **SNMP over TCP** (RFC 3430) on agent ports 161/1161/10161 plus notification
   faces 162/1162: BER-stream framing, silent-accept, trap-port Get façade /
-  Trap echo. Inventory now **36** engines · **94** slots · **294** indicators.
-  See `docs/strategies/snmp/`.
+  Trap echo. See `docs/strategies/snmp/`.
 - **BGP** on TCP/179 (lab 1179): OPEN framing, version façade / stock lure,
   dual OPEN open-peer façade (gated), OPEN freeze de-dupe, malformed-length
   NOTIFICATION stub, silent accept. Never sends UPDATE. See

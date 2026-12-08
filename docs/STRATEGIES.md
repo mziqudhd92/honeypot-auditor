@@ -1,6 +1,6 @@
 # Probe strategies
 
-**36** protocol engines (**27 TCP** + **5 UDP-only** + **4 UDP+TCP** dual-channel;
+**37** protocol engines (**28 TCP** + **5 UDP-only** + **4 UDP+TCP** dual-channel;
 SIP is UDP-first with TCP fallback). Each uses up to **3** basic probe strategies:
 
 | Strategy | Role |
@@ -30,8 +30,8 @@ That tree is the canonical place to audit and review strategies by protocol.
 | Scoring / fidelity | [`docs/SCORING.md`](SCORING.md) |
 | Axis catalog (code) | `PROTOCOL_STRATEGIES` in `src/honeypot_auditor/config/scoring.py` |
 
-README **Strategies** = active axes (up to 3; **94** slots). **Indicators** =
-scored tells (**294** basic total: 292 engine table + 2 C2 HTTP).
+README **Strategies** = active axes (up to 3; **97** slots). **Indicators** =
+scored tells (**300** basic total: 298 engine table + 2 C2 HTTP).
 
 ## `-p` extras
 
@@ -41,7 +41,7 @@ scored tells (**294** basic total: 292 engine table + 2 C2 HTTP).
 `53`/`15353` → DNS (UDP+TCP), `123`/`1123` → NTP (UDP), `69`/`1069` → TFTP (UDP),
 `1900`/`11900` → SSDP (UDP), `9200`/`19200` → Elasticsearch,
 `2375`/`12375` → Docker, `6443`/`16443` → Kubernetes API, `631`/`1631` → IPP,
-`11211`/`21211` → Memcached, `1723`/`11723` → PPTP, `179`/`1179` → BGP,
+`11211`/`21211` → Memcached, `1723`/`11723` → PPTP, `179`/`1179` → BGP, `2049`/`12049` → NFS,
 `1080`/`11080` → SOCKS, `514`/`10514` → Syslog, `5061` → SIP, `5000`/`5901` → VNC.
 Unknown numbers are probed as SSH.
 

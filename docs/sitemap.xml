@@ -62,6 +62,16 @@
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://mziqudhd92.github.io/honeypot-auditor/tcp/NFS.md</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://mziqudhd92.github.io/honeypot-auditor/strategies/nfs/</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://mziqudhd92.github.io/honeypot-auditor/tcp/SOCKS.md</loc>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>

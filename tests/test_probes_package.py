@@ -35,6 +35,9 @@ _REQUIRED_CORE = frozenset(
         "memcached",
         "kubernetes",
         "pptp",
+        "socks",
+        "bgp",
+        "nfs",
     }
 )
 

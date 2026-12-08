@@ -20,13 +20,13 @@ Site: https://mziqudhd92.github.io/honeypot-auditor/
 
 | Metric | Value | Source of truth |
 |--------|------:|-----------------|
-| Protocol engines | **36** | `PROBE_BY_PROTOCOL` / `PROTOCOL_STRATEGIES` |
-| Active strategy axes | **94** | Non-empty strings in `PROTOCOL_STRATEGIES` |
-| Basic scored indicators | **294** | Engine table **292** + 2 C2 HTTP tells ([`strategies/`](strategies/), [`c2-decoy/`](strategies/c2-decoy/)) |
+| Protocol engines | **37** | `PROBE_BY_PROTOCOL` / `PROTOCOL_STRATEGIES` |
+| Active strategy axes | **97** | Non-empty strings in `PROTOCOL_STRATEGIES` |
+| Basic scored indicators | **300** | Engine table **298** + 2 C2 HTTP tells ([`strategies/`](strategies/), [`c2-decoy/`](strategies/c2-decoy/)) |
 | Deep-mode indicators | **27** `deep.*` | [`DEEP.md`](DEEP.md) / `probes/deep/` (+ related `tls.*`) |
 | Report formats | `json` · `sarif` · `html` · `csv` · `markdown` · `stix` · `misp` | `--format` / [`EXPORTS.md`](EXPORTS.md) |
 
-Basic **292** counts protocol-engine tells only. Passive intel (`shodan.*`,
+Basic **298** counts protocol-engine tells only. Passive intel (`shodan.*`,
 `intel.*`), Nmap (`nmap.nse`), corroboration bonuses, and `--deep` indicators
 are **additional** and documented under [SCORING](SCORING.md) / [DEEP](DEEP.md).
 

@@ -14,8 +14,8 @@ Basic category weights (from `config.WEIGHTS`):
 
 Deep mode adds (`DEEP_WEIGHTS`): behavior 18%, coherence 15%, stack_fingerprint 12%, proto_conformance 12%, temporal 10%.
 
-**Counts:** basic protocol engines ship **294** scored indicators (**292** in the
-per-engine table + 2 C2-class HTTP tells; **94** active axes across **36**
+**Counts:** basic protocol engines ship **300** scored indicators (**298** in the
+per-engine table + 2 C2-class HTTP tells; **97** active axes across **37**
 protocols). `--deep` adds **27** `deep.*` IDs — full inventory in
 [`DEEP.md`](DEEP.md). Passive intel / Nmap / corroboration / honeytoken tells are
 separate (see host-level table in DEEP.md).
@@ -151,6 +151,20 @@ NOTIFICATION semantics over stock lure IOCs alone — see
 | `bgp.framing` / `bgp.version_facade` / `bgp.notification_stub` / `bgp.silent_accept` | static_signature | BGP framing · version ≠ 4 / stock lure · malformed → OPEN/KEEPALIVE · silent TCP accept |
 
 Full indicator list, ports, safe-mode, and non-destructive policy: [`strategies/bgp/`](strategies/bgp/).
+
+### NFS v4+ (basic probe)
+
+NFS uses **all three** basic strategies on TCP/2049 (lab 12049). NULL-only ONC
+RPC (RFC 5531 record marking) — never COMPOUND READ/WRITE or portmapper.
+See [`strategies/nfs/`](strategies/nfs/).
+
+| ID | Category | Notes |
+|----|----------|-------|
+| `nfs.program_facade` | arbitrary_auth | Dual non-NFS programs (portmap + mountd) both SUCCESS (gated) |
+| `nfs.xid_freeze` | state_nonpersist | Identical RPC bodies across XIDs, or XID not echoed |
+| `nfs.framing` / `nfs.version_facade` / `nfs.silent_accept` / `nfs.stock_payload` | static_signature | RPC framing · illegal vers SUCCESS · silent accept · lure |
+
+Full strategy narrative and safe-mode: [`strategies/nfs/`](strategies/nfs/).
 
 ### Syslog (basic probe)
 

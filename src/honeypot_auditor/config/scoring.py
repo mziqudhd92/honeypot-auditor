@@ -383,6 +383,20 @@ PROTOCOL_STRATEGIES: dict[str, dict[str, str]] = {
             "TCP accept"
         ),
     },
+    "nfs": {
+        "arbitrary_auth": (
+            "dual non-NFS RPC programs (portmap + mountd) both MSG_ACCEPTED "
+            "SUCCESS on TCP/2049 (program façade; gated)"
+        ),
+        "state_nonpersist": (
+            "bitwise-identical RPC bodies across distinct XIDs, or reply XID "
+            "not echoed"
+        ),
+        "static_signature": (
+            "ONC RPC record-marking / REPLY framing · illegal NFS version "
+            "accepted as SUCCESS · silent TCP accept · stock lure tokens"
+        ),
+    },
 }
 
 DEEP_WEIGHTS: dict[str, float] = {

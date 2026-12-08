@@ -11,7 +11,8 @@ Each service lives in its own module so reviewers can read one playbook at a tim
     probes/snmp.py      probes/elasticsearch.py
     probes/docker.py    probes/ipp.py       probes/memcached.py
     probes/kubernetes.py probes/pptp.py     probes/socks.py
-    probes/bgp.py        (+ UDP engines via discovery: dns/ntp/tftp/ssdp/dhcp/
+    probes/bgp.py        probes/nfs.py
+                         (+ UDP engines via discovery: dns/ntp/tftp/ssdp/dhcp/
                           netbios/syslog)
 
 Every protocol uses the same three strategies: arbitrary auth, state non-persistence,
@@ -42,6 +43,7 @@ from honeypot_auditor.probes.mongodb import probe_mongodb
 from honeypot_auditor.probes.mqtt import probe_mqtt
 from honeypot_auditor.probes.mssql import probe_mssql
 from honeypot_auditor.probes.mysql import probe_mysql
+from honeypot_auditor.probes.nfs import probe_nfs
 from honeypot_auditor.probes.pop3 import probe_pop3
 from honeypot_auditor.probes.postgres import probe_postgres
 from honeypot_auditor.probes.pptp import probe_pptp
@@ -88,6 +90,7 @@ PROBE_BY_PROTOCOL: dict[str, ProbeFn] = {
     "pptp": probe_pptp,
     "socks": probe_socks,
     "bgp": probe_bgp,
+    "nfs": probe_nfs,
 }
 
 try:
@@ -130,6 +133,7 @@ __all__ = [
     "probe_mqtt",
     "probe_mssql",
     "probe_mysql",
+    "probe_nfs",
     "probe_pop3",
     "probe_postgres",
     "probe_pptp",

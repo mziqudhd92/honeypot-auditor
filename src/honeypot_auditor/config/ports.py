@@ -43,6 +43,7 @@ PORT_PRESET_IANA: dict[str, int] = {
     "modbus": 502,
     "socks": 1080,
     "bgp": 179,
+    "nfs": 2049,
 }
 
 PORT_PRESET_DOCKER_RESEARCH: dict[str, int] = {
@@ -82,6 +83,7 @@ PORT_PRESET_DOCKER_RESEARCH: dict[str, int] = {
     "modbus": 1502,  # lab Modbus TCP, pairs with IANA 502
     "socks": 11080,  # lab SOCKS4/5, pairs with IANA 1080
     "bgp": 1179,  # lab BGP, pairs with IANA 179
+    "nfs": 12049,  # lab NFSv4+ (TCP), pairs with IANA 2049
 }
 
 PORT_PRESETS: dict[str, dict[str, int]] = {
@@ -128,6 +130,8 @@ _EXTRA_PORT_PROTOCOLS: dict[int, str] = {
     11723: "pptp",  # lab PPTP control channel
     179: "bgp",
     1179: "bgp",  # lab BGP, pairs with IANA 179
+    2049: "nfs",
+    12049: "nfs",  # lab NFSv4+ (TCP), pairs with IANA 2049
     514: "syslog",
     10514: "syslog",  # lab Syslog (UDP+TCP), pairs with IANA 514
 }
