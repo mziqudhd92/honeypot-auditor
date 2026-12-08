@@ -181,9 +181,9 @@ def test_pop3_noop_alone_does_not_trigger_preauth_state():
     inds = _run_with_sessions(*sessions)
     by_id = {ind.id: ind for ind in inds}
     assert not by_id["pop3.preauth_state"].triggered
-    assert "NOOP" in by_id["pop3.preauth_state"].detail or "CAPA" in by_id[
-        "pop3.preauth_state"
-    ].detail
+    assert (
+        "NOOP" in by_id["pop3.preauth_state"].detail or "CAPA" in by_id["pop3.preauth_state"].detail
+    )
     assert not by_id["pop3.auth_failed_blanket"].triggered
 
 
@@ -229,13 +229,14 @@ def test_pop3s_plaintext_before_client_hello_is_a_tell():
     """POP3S (995): a server that speaks before the TLS handshake is a decoy."""
     sessions = [
         ScriptedSocket("+OK fake plaintext banner"),  # pre-TLS peek
-        ScriptedSocket("+OK mail ready"),             # TLS session (greeting only)
+        ScriptedSocket("+OK mail ready"),  # TLS session (greeting only)
     ]
     old_safe = settings.safe_mode
     settings.safe_mode = True
     try:
-        with patch.object(pop3, "create_connection", side_effect=sessions[:1]), patch.object(
-            pop3, "create_tls_connection", side_effect=sessions[1:]
+        with (
+            patch.object(pop3, "create_connection", side_effect=sessions[:1]),
+            patch.object(pop3, "create_tls_connection", side_effect=sessions[1:]),
         ):
             inds = pop3.probe_pop3("127.0.0.1", 995)
     finally:
@@ -248,14 +249,15 @@ def test_pop3s_plaintext_before_client_hello_is_a_tell():
 
 def test_pop3s_silent_wait_for_client_hello_is_clean():
     sessions = [
-        ScriptedSocket(),                # silent pre-TLS peek (EOF, no banner)
+        ScriptedSocket(),  # silent pre-TLS peek (EOF, no banner)
         ScriptedSocket("+OK mail ready"),  # TLS greeting
     ]
     old_safe = settings.safe_mode
     settings.safe_mode = True
     try:
-        with patch.object(pop3, "create_connection", side_effect=sessions[:1]), patch.object(
-            pop3, "create_tls_connection", side_effect=sessions[1:]
+        with (
+            patch.object(pop3, "create_connection", side_effect=sessions[:1]),
+            patch.object(pop3, "create_tls_connection", side_effect=sessions[1:]),
         ):
             inds = pop3.probe_pop3("127.0.0.1", 995)
     finally:
@@ -283,11 +285,12 @@ def test_pop3_cleartext_port_marks_pre_tls_check_n_a():
 def test_pop3s_plaintext_leak_survives_failed_tls_handshake():
     """Plaintext banner + dead TLS: the leak is reported, not swallowed by skips."""
     sessions = [
-        ScriptedSocket("+OK fake plaintext banner"),   # pre-TLS peek
-        ScriptedSocket(),                              # TLS handshake fails (EOF)
+        ScriptedSocket("+OK fake plaintext banner"),  # pre-TLS peek
+        ScriptedSocket(),  # TLS handshake fails (EOF)
     ]
-    with patch.object(pop3, "create_connection", side_effect=sessions[:1]), patch.object(
-        pop3, "create_tls_connection", side_effect=sessions[1:]
+    with (
+        patch.object(pop3, "create_connection", side_effect=sessions[:1]),
+        patch.object(pop3, "create_tls_connection", side_effect=sessions[1:]),
     ):
         inds = pop3.probe_pop3("127.0.0.1", 995)
     by_id = {ind.id: ind for ind in inds}

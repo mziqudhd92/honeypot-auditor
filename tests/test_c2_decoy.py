@@ -139,18 +139,28 @@ def test_c2_panel_scores_only_with_ungated_corroboration():
 
 
 def test_graphql_html_error_page_does_not_mark_dynamic():
-    assert http_probe._looks_like_graphql_response(
-        404, "text/html", b"<html>no data available</html>"
-    ) is False
-    assert http_probe._looks_like_graphql_response(
-        200, "application/json", b'{"message":"not found","data":null}'
-    ) is False
-    assert http_probe._looks_like_graphql_response(
-        200, "application/json", b'{"data":{"__typename":"Query"}}'
-    ) is True
-    assert http_probe._looks_like_graphql_response(
-        400, "application/json", b'{"errors":[{"message":"syntax"}]}'
-    ) is True
+    assert (
+        http_probe._looks_like_graphql_response(404, "text/html", b"<html>no data available</html>")
+        is False
+    )
+    assert (
+        http_probe._looks_like_graphql_response(
+            200, "application/json", b'{"message":"not found","data":null}'
+        )
+        is False
+    )
+    assert (
+        http_probe._looks_like_graphql_response(
+            200, "application/json", b'{"data":{"__typename":"Query"}}'
+        )
+        is True
+    )
+    assert (
+        http_probe._looks_like_graphql_response(
+            400, "application/json", b'{"errors":[{"message":"syntax"}]}'
+        )
+        is True
+    )
 
 
 def test_probe_c2_backend_ignores_static_graphql_404_html():

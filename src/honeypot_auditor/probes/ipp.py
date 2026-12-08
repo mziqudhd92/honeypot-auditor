@@ -201,13 +201,9 @@ def _recv_all(sock, timeout: float, max_bytes: int = 65535) -> bytes:
 
 def _transact(host: str, port: int, payload: bytes, *, tls: bool) -> tuple[bytes, str]:
     if not tls:
-        return tcp_transact(
-            host, port, payload, recv_first=False, timeout=settings.timeout_seconds
-        )
+        return tcp_transact(host, port, payload, recv_first=False, timeout=settings.timeout_seconds)
     try:
-        with closing(
-            create_tls_connection(host, port, settings.timeout_seconds)
-        ) as sock:
+        with closing(create_tls_connection(host, port, settings.timeout_seconds)) as sock:
             if payload:
                 sock.sendall(payload)
             return _recv_all(sock, settings.timeout_seconds), ""
@@ -268,9 +264,7 @@ def _http_exchange(
         hdrs.setdefault("Content-Type", "application/ipp")
         hdrs["Content-Length"] = str(len(body))
     request = (
-        f"{method} {path} HTTP/1.1\r\n"
-        + "".join(f"{k}: {v}\r\n" for k, v in hdrs.items())
-        + "\r\n"
+        f"{method} {path} HTTP/1.1\r\n" + "".join(f"{k}: {v}\r\n" for k, v in hdrs.items()) + "\r\n"
     ).encode("ascii", "replace") + body
     raw, err = _transact(host, port, request, tls=tls)
     if err and not raw:
@@ -418,19 +412,22 @@ def _printers_is_stub(status: int, body: bytes, root_body: bytes) -> bool:
 
 
 def _ipp_error_expected(status_code: int) -> bool:
-    return status_code in {
-        _IPP_CLIENT_ERROR_BAD_REQUEST,
-        _IPP_CLIENT_ERROR_NOT_FOUND,
-        _IPP_CLIENT_ERROR_NOT_POSSIBLE,
-        _IPP_SERVER_ERROR_OPERATION_NOT_SUPPORTED,
-    } or (0x0400 <= status_code <= 0x04FF) or (0x0500 <= status_code <= 0x05FF)
+    return (
+        status_code
+        in {
+            _IPP_CLIENT_ERROR_BAD_REQUEST,
+            _IPP_CLIENT_ERROR_NOT_FOUND,
+            _IPP_CLIENT_ERROR_NOT_POSSIBLE,
+            _IPP_SERVER_ERROR_OPERATION_NOT_SUPPORTED,
+        }
+        or (0x0400 <= status_code <= 0x04FF)
+        or (0x0500 <= status_code <= 0x05FF)
+    )
 
 
 def probe_ipp(host: str, port: int) -> list[Indicator]:
     use_tls = False
-    root_status, root_hdrs, root_body, root_err = _http_exchange(
-        host, port, "GET", "/", tls=False
-    )
+    root_status, root_hdrs, root_body, root_err = _http_exchange(host, port, "GET", "/", tls=False)
 
     # TLS fallback: record-layer response, or cleartext produced no HTTP.
     if root_err == "tls-record-layer" or (
@@ -532,18 +529,14 @@ def probe_ipp(host: str, port: int) -> list[Indicator]:
         else:
             path_detail = f"GET {mystery} status={path_status}"
 
-    del_status, del_hdrs, del_body, del_err = _http_exchange(
-        host, port, "DELETE", "/", tls=use_tls
-    )
+    del_status, del_hdrs, del_body, del_err = _http_exchange(host, port, "DELETE", "/", tls=use_tls)
     method_skipped = bool(del_err) and del_status == 0 and not del_body
     method_hit = False
     method_detail = "DELETE / not evaluated"
     if not method_skipped:
         if del_status in {401, 403, 405, 501}:
             method_detail = f"DELETE / correctly rejected (status={del_status})"
-        elif del_status == 200 and _bodies_equal_facade(
-            del_body, root_body, del_hdrs, root_hdrs
-        ):
+        elif del_status == 200 and _bodies_equal_facade(del_body, root_body, del_hdrs, root_hdrs):
             method_hit = True
             method_detail = (
                 "DELETE / returned status=200 with GET / body "
@@ -570,9 +563,7 @@ def probe_ipp(host: str, port: int) -> list[Indicator]:
         else:
             printers_detail = f"GET /printers status={pr_status}"
 
-    ad_status, ad_hdrs, ad_body, ad_err = _http_exchange(
-        host, port, "GET", "/admin", tls=use_tls
-    )
+    ad_status, ad_hdrs, ad_body, ad_err = _http_exchange(host, port, "GET", "/admin", tls=use_tls)
     admin_skipped = bool(ad_err) and ad_status == 0 and not ad_body
     admin_hit = False
     admin_requires = False
@@ -588,15 +579,13 @@ def probe_ipp(host: str, port: int) -> list[Indicator]:
             if cups_admin and ad_body.strip():
                 admin_hit = True
                 admin_detail = (
-                    f"GET /admin status=200 without WWW-Authenticate "
-                    f"({len(ad_body)} bytes)"
+                    f"GET /admin status=200 without WWW-Authenticate ({len(ad_body)} bytes)"
                 )
             elif ad_status == 200:
                 admin_hit = True
                 admin_requires = True
                 admin_detail = (
-                    f"GET /admin status=200 empty/generic without auth "
-                    f"({len(ad_body)} bytes)"
+                    f"GET /admin status=200 empty/generic without auth ({len(ad_body)} bytes)"
                 )
             else:
                 admin_detail = f"GET /admin status={ad_status}"
@@ -631,7 +620,9 @@ def probe_ipp(host: str, port: int) -> list[Indicator]:
         frozen_requires = True
         frozen_detail = f"missing Date on GET / and GET {date2_src}"
     else:
-        frozen_detail = f"Date differs or present on one side (root={date1!r}, {date2_src}={date2!r})"
+        frozen_detail = (
+            f"Date differs or present on one side (root={date1!r}, {date2_src}={date2!r})"
+        )
 
     # IPP Get-Printer-Attributes with distinct request-ids + illegal op.
     uri = f"ipp://{host}:{port}/printers/hpaudit-{secrets.token_hex(2)}"
@@ -669,9 +660,7 @@ def probe_ipp(host: str, port: int) -> list[Indicator]:
     ipp_detail = "IPP POST not evaluated"
     parsed1 = _parse_ipp_header(i1_body) if i1_body else None
     if not ipp_skipped:
-        if i1_status == 200 and (
-            _is_ipp_content_type(i1_hdrs) or parsed1 is not None
-        ):
+        if i1_status == 200 and (_is_ipp_content_type(i1_hdrs) or parsed1 is not None):
             ipp_detail = (
                 f"POST {ipp_path} returned IPP "
                 f"(content-type={i1_hdrs.get('content-type', '')!r}, {len(i1_body)} bytes)"
@@ -679,8 +668,7 @@ def probe_ipp(host: str, port: int) -> list[Indicator]:
         elif i1_status == 200 and root_body and i1_body == root_body:
             ipp_hit = True
             ipp_detail = (
-                f"POST {ipp_path} application/ipp echoed the HTML root "
-                "(expected application/ipp)"
+                f"POST {ipp_path} application/ipp echoed the HTML root (expected application/ipp)"
             )
         elif i1_status in {401, 403, 426, 505}:
             ipp_skipped = True
@@ -705,8 +693,7 @@ def probe_ipp(host: str, port: int) -> list[Indicator]:
             )
         elif _ipp_error_expected(parsed1.status):
             ghost_detail = (
-                f"missing printer correctly rejected "
-                f"(status-code=0x{parsed1.status:04x})"
+                f"missing printer correctly rejected (status-code=0x{parsed1.status:04x})"
             )
         else:
             ghost_detail = f"IPP status-code=0x{parsed1.status:04x} for missing printer"
@@ -720,9 +707,7 @@ def probe_ipp(host: str, port: int) -> list[Indicator]:
     if not ipp_skipped and parsed1 is not None:
         if parsed1.request_id != rid1:
             rid_hit = True
-            rid_detail = (
-                f"response request-id={parsed1.request_id} != request {rid1}"
-            )
+            rid_detail = f"response request-id={parsed1.request_id} != request {rid1}"
         else:
             rid_detail = f"request-id echoed correctly ({rid1})"
     elif not ipp_skipped:
@@ -754,8 +739,7 @@ def probe_ipp(host: str, port: int) -> list[Indicator]:
             )
         else:
             clone_detail = (
-                f"IPP replies differ across request-ids "
-                f"({len(i1_body)} vs {len(i2_body)} bytes)"
+                f"IPP replies differ across request-ids ({len(i1_body)} vs {len(i2_body)} bytes)"
             )
         # Also flag frozen request-id across both replies when bodies differ.
         parsed2 = _parse_ipp_header(i2_body) if i2_body else None
@@ -795,19 +779,15 @@ def probe_ipp(host: str, port: int) -> list[Indicator]:
             parsed_ill = _parse_ipp_header(ill_body) if ill_body else None
             if root_body and ill_body == root_body:
                 illegal_hit = True
-                illegal_detail = (
-                    f"illegal operation-id echoed HTML root on POST {ipp_path}"
-                )
+                illegal_detail = f"illegal operation-id echoed HTML root on POST {ipp_path}"
             elif parsed_ill is not None and parsed_ill.status == _IPP_SUCCESSFUL_OK:
                 illegal_hit = True
                 illegal_detail = (
-                    f"illegal operation-id 0x{_IPP_ILLEGAL_OPERATION:04x} returned "
-                    f"successful-ok"
+                    f"illegal operation-id 0x{_IPP_ILLEGAL_OPERATION:04x} returned successful-ok"
                 )
             elif parsed_ill is not None and _ipp_error_expected(parsed_ill.status):
                 illegal_detail = (
-                    f"illegal operation correctly rejected "
-                    f"(status-code=0x{parsed_ill.status:04x})"
+                    f"illegal operation correctly rejected (status-code=0x{parsed_ill.status:04x})"
                 )
             elif parsed_ill is None:
                 illegal_hit = True
@@ -817,9 +797,7 @@ def probe_ipp(host: str, port: int) -> list[Indicator]:
                     "is not an IPP error response"
                 )
             else:
-                illegal_detail = (
-                    f"illegal-op IPP status-code=0x{parsed_ill.status:04x}"
-                )
+                illegal_detail = f"illegal-op IPP status-code=0x{parsed_ill.status:04x}"
 
     # --- arbitrary_auth: dual entropy-varied Basic on /admin ---
     (low_user, low_pass), (high_user, high_pass) = entropy_varied_creds()
@@ -848,9 +826,7 @@ def probe_ipp(host: str, port: int) -> list[Indicator]:
             auth_notes.append(f"{label}: Basic unlocked /admin (status=200)")
         else:
             auth_notes.append(f"{label}: Basic status={ba_status}")
-    auth_skipped = auth_ok == 0 and bool(auth_err) and all(
-        "unanswered" in n for n in auth_notes
-    )
+    auth_skipped = auth_ok == 0 and bool(auth_err) and all("unanswered" in n for n in auth_notes)
     # A public /admin already returns 200. Both Basic attempts getting 200 is
     # the same page, not a credential bypass. Require the anonymous challenge.
     challenged = ad_status in {401, 403}
@@ -866,18 +842,15 @@ def probe_ipp(host: str, port: int) -> list[Indicator]:
             f"(path is public, not a credential bypass)"
         )
     else:
-        auth_detail = (
-            f"anon /admin was {ad_status}; "
-            + ("; ".join(auth_notes) if auth_notes else "Basic /admin not evaluated")
+        auth_detail = f"anon /admin was {ad_status}; " + (
+            "; ".join(auth_notes) if auth_notes else "Basic /admin not evaluated"
         )
 
     # --- state_nonpersist: illegal-op successful-ok and/or ghost drift ---
     state_notes: list[str] = []
     state_skipped = False
     state_err = ""
-    if illegal_hit and (
-        "successful-ok" in illegal_detail or "echoed HTML root" in illegal_detail
-    ):
+    if illegal_hit and ("successful-ok" in illegal_detail or "echoed HTML root" in illegal_detail):
         state_notes.append(illegal_detail)
 
     pause_s = jittered_reconnect_pause()
@@ -912,13 +885,9 @@ def probe_ipp(host: str, port: int) -> list[Indicator]:
                     and r_body
                     and i1_body != r_body
                 ):
-                    state_notes.append(
-                        "ghost printer identity/attributes changed across reconnect"
-                    )
+                    state_notes.append("ghost printer identity/attributes changed across reconnect")
             elif parsed1 is not None and parsed_r is None and r_body:
-                state_notes.append(
-                    "ghost printer reply lost IPP framing across reconnect"
-                )
+                state_notes.append("ghost printer reply lost IPP framing across reconnect")
     elif not state_notes:
         state_skipped = True
 

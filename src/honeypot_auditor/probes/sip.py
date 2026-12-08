@@ -286,8 +286,7 @@ def probe_sip(host: str, port: int) -> list[Indicator]:
     elif static_nonce:
         auth_detail = (
             f"nonce/realm reused across sessions ({challenges[0]}); "
-            f"not scored (registrars reuse nonces). "
-            + ("; ".join(reg_notes) if reg_notes else "")
+            f"not scored (registrars reuse nonces). " + ("; ".join(reg_notes) if reg_notes else "")
         )
     else:
         auth_detail = "; ".join(reg_notes) or "Digest challenges differed / REGISTER rejected"
@@ -370,8 +369,7 @@ def probe_sip(host: str, port: int) -> list[Indicator]:
             requires_corroboration=True if cseq_hit else False,
             fidelity="high",
             remediation=(
-                "Echo the request CSeq number and method in every response "
-                "(RFC 3261 §8.2.6.2)"
+                "Echo the request CSeq number and method in every response (RFC 3261 §8.2.6.2)"
             ),
         ),
         Indicator(

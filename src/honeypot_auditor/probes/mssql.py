@@ -266,8 +266,7 @@ def probe_mssql(host: str, port: int) -> list[Indicator]:
             title="MSSQL PRELOGIN ignores distinct option sets",
             category="static_signature",
             triggered=bool(blind_hit),
-            skipped=not (prelogin_reply and prelogin_off)
-            and bool(pre_err or pre_off_err),
+            skipped=not (prelogin_reply and prelogin_off) and bool(pre_err or pre_off_err),
             skip_reason=(
                 closed_reason(pre_err or pre_off_err)
                 if not (prelogin_reply and prelogin_off) and (pre_err or pre_off_err)
@@ -297,8 +296,7 @@ def probe_mssql(host: str, port: int) -> list[Indicator]:
             title="MSSQL LOGIN7 failures are identical across usernames",
             category="state_nonpersist",
             triggered=bool(clone_hit),
-            skipped=not (login_reply and login2_reply)
-            and bool(login_err or login2_err),
+            skipped=not (login_reply and login2_reply) and bool(login_err or login2_err),
             skip_reason=(
                 closed_reason(login_err or login2_err)
                 if not (login_reply and login2_reply) and (login_err or login2_err)

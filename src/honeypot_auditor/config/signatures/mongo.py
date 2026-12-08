@@ -61,10 +61,7 @@ def match_mongo_hello_clone(raw_a: bytes, raw_b: bytes) -> str | None:
     if len(a) < 16 or len(b) < 16 or a != b:
         return None
     looks = (
-        b"ismaster" in a
-        or b"maxWireVersion" in a
-        or b"maxBsonObjectSize" in a
-        or b"helloOk" in a
+        b"ismaster" in a or b"maxWireVersion" in a or b"maxBsonObjectSize" in a or b"helloOk" in a
     )
     if not looks:
         return None

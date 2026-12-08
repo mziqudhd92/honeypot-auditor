@@ -53,18 +53,21 @@ def _echo_reply(identifier: int, *, result: int = 1) -> bytes:
 
 
 def _ocrp(*, result: int = 1, call_id: int = 1, peer: int = 2) -> bytes:
-    return struct.pack(
-        "!HHIHHHHBB",
-        32,
-        1,
-        pptp.PPTP_MAGIC,
-        8,
-        0,
-        call_id & 0xFFFF,
-        peer & 0xFFFF,
-        result,
-        0,
-    ) + b"\x00" * 16
+    return (
+        struct.pack(
+            "!HHIHHHHBB",
+            32,
+            1,
+            pptp.PPTP_MAGIC,
+            8,
+            0,
+            call_id & 0xFFFF,
+            peer & 0xFFFF,
+            result,
+            0,
+        )
+        + b"\x00" * 16
+    )
 
 
 def _stop_ccrp() -> bytes:
@@ -170,9 +173,7 @@ def test_pptp_conformant_device_is_clean():
                 elif ctrl and ctrl["control"] == pptp.CTRL_OCRQ:
                     self._server_call_id += 1
                     our_call_id = struct.unpack_from("!H", payload, 12)[0]
-                    out.append(
-                        _ocrp(result=1, call_id=self._server_call_id, peer=our_call_id)
-                    )
+                    out.append(_ocrp(result=1, call_id=self._server_call_id, peer=our_call_id))
                 elif ctrl and ctrl["control"] == pptp.CTRL_GARBAGE:
                     out.append(_stop_ccrp())
                 else:
@@ -380,9 +381,7 @@ def test_pptp_call_facade_honest_acceptance_is_clean():
                 elif ctrl and ctrl["control"] == pptp.CTRL_OCRQ:
                     self._server_call_id += 1
                     our_call_id = struct.unpack_from("!H", payload, 12)[0]
-                    out.append(
-                        _ocrp(result=1, call_id=self._server_call_id, peer=our_call_id)
-                    )
+                    out.append(_ocrp(result=1, call_id=self._server_call_id, peer=our_call_id))
                 else:
                     out.append(_stop_ccrp())
             return out, ""

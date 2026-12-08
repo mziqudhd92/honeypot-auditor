@@ -210,8 +210,7 @@ def probe_smb(host: str, port: int) -> list[Indicator]:
             skipped=ghost_skipped,
             skip_reason=ghost_detail if ghost_skipped else "",
             protocol="smb",
-            detail=ghost_hit
-            or (ghost_detail or "STATUS_BAD_NETWORK_NAME on ghost share"),
+            detail=ghost_hit or (ghost_detail or "STATUS_BAD_NETWORK_NAME on ghost share"),
             evidence=f"0x{ghost_code:08X}" if ghost_code is not None else ghost_detail[:160],
             remediation="Return STATUS_BAD_NETWORK_NAME for unknown share TREE_CONNECT",
             fidelity="high" if ghost_hit else "medium",

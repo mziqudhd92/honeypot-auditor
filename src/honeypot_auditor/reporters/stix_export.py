@@ -98,7 +98,9 @@ def build_stix_bundle(report: AuditReport) -> dict:
             "created": created,
             "modified": modified,
             "name": f"honeypot-auditor:{ctx.target}",
-            "infrastructure_types": ["honeypot"] if "Confirmed" in ctx.threat_level else ["unknown"],
+            "infrastructure_types": ["honeypot"]
+            if "Confirmed" in ctx.threat_level
+            else ["unknown"],
             "description": (
                 f"Honeyscore={ctx.score} threat={ctx.threat_level}; "
                 f"observables={json.dumps(ctx.observables)[:400]}"

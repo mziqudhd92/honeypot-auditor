@@ -11,7 +11,9 @@ from honeypot_auditor.models import Indicator
 from honeypot_auditor.settings import settings
 
 
-def _http_bytes(status: int, body: dict | list | str, *, headers: dict[str, str] | None = None) -> bytes:
+def _http_bytes(
+    status: int, body: dict | list | str, *, headers: dict[str, str] | None = None
+) -> bytes:
     if isinstance(body, (dict, list)):
         payload = json.dumps(body).encode()
     else:
@@ -71,7 +73,10 @@ _ES_IDS = {
     "elasticsearch.product_header",
 }
 
-_FIXED_CREDS = (("probeuser10", "probepass79"), ("hpa_highentropyuser0001", "HighEntropyPassw0rd!!!!!!!!"))
+_FIXED_CREDS = (
+    ("probeuser10", "probepass79"),
+    ("hpa_highentropyuser0001", "HighEntropyPassw0rd!!!!!!!!"),
+)
 
 
 def _conformant_tcp(host, port, payload=b"", **kwargs):
@@ -509,7 +514,10 @@ def test_es_arbitrary_auth_after_anonymous_challenge():
             return (
                 _http_bytes(
                     401,
-                    {"error": {"type": "security_exception", "reason": "missing credentials"}, "status": 401},
+                    {
+                        "error": {"type": "security_exception", "reason": "missing credentials"},
+                        "status": 401,
+                    },
                 ),
                 "",
             )
@@ -594,7 +602,9 @@ def test_es_yaml_negotiation_json_only_skin():
         if first.startswith("GET /_cluster/health"):
             return _http_bytes(200, _HEALTH), ""
         if first.startswith("GET /_cat/health"):
-            return _http_bytes(200, [{"epoch": "1", "cluster": "prod-logs-eu", "status": "yellow"}]), ""
+            return _http_bytes(
+                200, [{"epoch": "1", "cluster": "prod-logs-eu", "status": "yellow"}]
+            ), ""
         if first.startswith("DELETE /") or first.startswith("PUT /"):
             return (_http_bytes(405, {"error": {"type": "method_not_allowed"}}), "")
         return b"", "unexpected"

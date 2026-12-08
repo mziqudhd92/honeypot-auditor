@@ -262,9 +262,7 @@ def test_passive_first_confirm_aligns_report_notes_and_deep_flag():
         with patch("honeypot_auditor.cli.shodan_lookup", return_value=high):
             with patch("honeypot_auditor.cli.PROBE_BY_PROTOCOL", {}):
                 with patch("honeypot_auditor.cli.evaluate_signatures", return_value=[]):
-                    report = asyncio.run(
-                        _audit_host("203.0.113.10", args, {}, include_shodan=True)
-                    )
+                    report = asyncio.run(_audit_host("203.0.113.10", args, {}, include_shodan=True))
         assert report.notes and any("deep=False" in n for n in report.notes)
         assert any("passive-first-confirm" in n for n in report.notes)
         # build_report stores deep on the report via the deep kwarg — check score path

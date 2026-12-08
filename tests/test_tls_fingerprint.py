@@ -92,14 +92,10 @@ def test_merge_tls_profile_entry_lure_and_cdn():
     from honeypot_auditor.tls_fingerprint import merge_tls_profile_entry
 
     doc = {"lures": {}, "cdn_edge": {"keep": {"ja3s": "abc"}}}
-    merged = merge_tls_profile_entry(
-        doc, name="lab_cowrie", ja3s="a" * 32, ja4s="", kind="lure"
-    )
+    merged = merge_tls_profile_entry(doc, name="lab_cowrie", ja3s="a" * 32, ja4s="", kind="lure")
     assert merged["lures"]["lab_cowrie"]["ja3s"] == "a" * 32
     assert merged["cdn_edge"]["keep"]["ja3s"] == "abc"
-    cdn = merge_tls_profile_entry(
-        merged, name="cloudflare", ja3s="b" * 32, kind="cdn"
-    )
+    cdn = merge_tls_profile_entry(merged, name="cloudflare", ja3s="b" * 32, kind="cdn")
     assert cdn["cdn_edge"]["cloudflare"]["ja3s"] == "b" * 32
 
 

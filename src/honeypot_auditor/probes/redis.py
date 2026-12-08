@@ -194,9 +194,7 @@ def probe_redis(host: str, port: int) -> list[Indicator]:
     multi_text = multi_replies[0].decode("utf-8", "replace") if multi_replies else ""
     exec_text = multi_replies[2].decode("utf-8", "replace") if len(multi_replies) > 2 else ""
     multi_hit = (
-        match_redis_multi_exec_stub(multi_text, exec_text)
-        if multi_text or exec_text
-        else None
+        match_redis_multi_exec_stub(multi_text, exec_text) if multi_text or exec_text else None
     )
 
     wall_hit = match_redis_auth_wall(auth_reply_for_wall, command_reply)
@@ -216,9 +214,7 @@ def probe_redis(host: str, port: int) -> list[Indicator]:
     echo_hit = match_redis_echo_mismatch(echo_token, echo_reply)
     arity_hit = match_redis_arity_facade(arity_reply)
 
-    quit_replies, quit_err = tcp_roundtrips(
-        host, port, [_resp("QUIT"), _resp("PING")]
-    )
+    quit_replies, quit_err = tcp_roundtrips(host, port, [_resp("QUIT"), _resp("PING")])
     quit_text = quit_replies[0].decode("utf-8", "replace") if quit_replies else ""
     post_quit = quit_replies[1].decode("utf-8", "replace") if len(quit_replies) > 1 else ""
     quit_hit = match_redis_quit_zombie(quit_text, post_quit) if not quit_err or post_quit else None
@@ -264,9 +260,7 @@ def probe_redis(host: str, port: int) -> list[Indicator]:
         # 1.15s is enough for honest Redis expiry while keeping scan latency down
         # (tests mock time.sleep).
         t0 = time.monotonic()
-        ttl_set, ttl_set_err = _redis_call(
-            host, port, "SET", ttl_key, REDIS_PROBE_VALUE, "EX", "1"
-        )
+        ttl_set, ttl_set_err = _redis_call(host, port, "SET", ttl_key, REDIS_PROBE_VALUE, "EX", "1")
         if not _resp_ok(ttl_set):
             ttl_skipped = ttl_set_err or ttl_set.strip()[:80] or "SET EX rejected"
             ttl_detail = ttl_skipped
@@ -282,8 +276,7 @@ def probe_redis(host: str, port: int) -> list[Indicator]:
             else:
                 ttl_hit = match_redis_ttl_alive(ttl_got, REDIS_PROBE_VALUE)
                 ttl_detail = (
-                    ttl_hit
-                    or f"GET after EX TTL: {ttl_got[:120]!r} (elapsed={ttl_elapsed:.1f}s)"
+                    ttl_hit or f"GET after EX TTL: {ttl_got[:120]!r} (elapsed={ttl_elapsed:.1f}s)"
                 )
             _redis_call(host, port, "DEL", ttl_key)
 

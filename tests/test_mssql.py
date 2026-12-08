@@ -140,6 +140,8 @@ def test_mssql_login7_clone_matcher():
 
 def test_mssql_prelogin_blind_matcher():
     assert match_mssql_prelogin_blind(_PRELOGIN_ENCRYPT, _PRELOGIN_ENCRYPT, canned_hint=True)
-    assert match_mssql_prelogin_blind(_PRELOGIN_ENCRYPT, _PRELOGIN_ENCRYPT, canned_hint=False) is None
+    assert (
+        match_mssql_prelogin_blind(_PRELOGIN_ENCRYPT, _PRELOGIN_ENCRYPT, canned_hint=False) is None
+    )
     other = _PRELOGIN_ENCRYPT[:-1] + b"\x01"
     assert match_mssql_prelogin_blind(_PRELOGIN_ENCRYPT, other) is None

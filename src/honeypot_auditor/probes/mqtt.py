@@ -369,9 +369,7 @@ def _accepted_connect_builder(
     return None
 
 
-def _qos1_check(
-    host: str, port: int, builder: ConnectBuilder
-) -> tuple[bool, bool, str, str]:
+def _qos1_check(host: str, port: int, builder: ConnectBuilder) -> tuple[bool, bool, str, str]:
     """Return (triggered, skipped, detail, evidence)."""
     packet_id = 0x0A01
     topic = _probe_topic()
@@ -449,7 +447,12 @@ def _message_bus_check(
 
             _try_disconnect(sub_sock)
             if _has_publish(delivered) and token in delivered:
-                return False, False, "subscriber received publisher payload", delivered[:_MAX_RECV].hex()
+                return (
+                    False,
+                    False,
+                    "subscriber received publisher payload",
+                    delivered[:_MAX_RECV].hex(),
+                )
             if _has_publish(delivered):
                 return (
                     True,
@@ -614,9 +617,7 @@ def probe_mqtt(host: str, port: int) -> list[Indicator]:
                     )
                 )
             else:
-                out.append(
-                    skipped_indicator(*spec, reason, protocol="mqtt", error=base_err)
-                )
+                out.append(skipped_indicator(*spec, reason, protocol="mqtt", error=base_err))
         return out
 
     session_present, return_code = connack
@@ -626,9 +627,7 @@ def probe_mqtt(host: str, port: int) -> list[Indicator]:
         category="static_signature",
         triggered=False,
         protocol="mqtt",
-        detail=(
-            f"CONNACK return_code={return_code} session_present={session_present & 0x01}"
-        ),
+        detail=(f"CONNACK return_code={return_code} session_present={session_present & 0x01}"),
         evidence=base_raw[:_MAX_RECV].hex(),
         remediation="Return a standards-conformant MQTT 3.1.1 CONNACK",
     )
@@ -644,9 +643,7 @@ def probe_mqtt(host: str, port: int) -> list[Indicator]:
         return safe_out
 
     # --- empty clientId + clean_session=0 (MQTT 3.1.1 §3.1.3.1) ---
-    empty_raw, empty_err = _transact(
-        host, port, build_connect("", clean_session=False)
-    )
+    empty_raw, empty_err = _transact(host, port, build_connect("", clean_session=False))
     empty_ca = parse_connack(empty_raw)
     empty_hit = empty_ca is not None and empty_ca[1] == 0
     empty_skipped = not empty_raw and bool(empty_err)
@@ -715,12 +712,8 @@ def probe_mqtt(host: str, port: int) -> list[Indicator]:
     else:
         qos_hit, qos_skipped, qos_detail, qos_ev = _qos1_check(host, port, builder)
         bus_hit, bus_skipped, bus_detail, bus_ev = _message_bus_check(host, port, builder)
-        sess_hit, sess_skipped, sess_detail, sess_ev = _session_resume_check(
-            host, port, builder
-        )
-        ka_hit, ka_skipped, ka_detail, ka_ev = _keepalive_zombie_check(
-            host, port, builder
-        )
+        sess_hit, sess_skipped, sess_detail, sess_ev = _session_resume_check(host, port, builder)
+        ka_hit, ka_skipped, ka_detail, ka_ev = _keepalive_zombie_check(host, port, builder)
 
         ping_hit = False
         ping_skipped = False

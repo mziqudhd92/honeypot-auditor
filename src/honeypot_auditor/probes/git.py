@@ -145,9 +145,7 @@ def probe_git(host: str, port: int) -> list[Indicator]:
         neg_raw = replies[1] if len(replies) > 1 else b""
         if _is_err(neg_raw) or (neg_raw and b"ERR" in neg_raw.upper()):
             state_hit = True
-            state_detail = (
-                f"advertised {','.join(caps)} but same-session negotiation returned ERR/canned failure"
-            )
+            state_detail = f"advertised {','.join(caps)} but same-session negotiation returned ERR/canned failure"
             state_evidence = neg_raw[:300].decode("utf-8", "replace")
         elif not neg_raw:
             state_hit = True
@@ -161,9 +159,7 @@ def probe_git(host: str, port: int) -> list[Indicator]:
         re_raw, _ = tcp_transact(host, port, _upload_pack_req(re_repo))
         if _is_err(re_raw):
             state_hit = True
-            state_detail = (
-                f"repo {re_repo} advertised refs then returned ERR after reconnect"
-            )
+            state_detail = f"repo {re_repo} advertised refs then returned ERR after reconnect"
             state_evidence = re_raw[:300].decode("utf-8", "replace")
     elif err_only_a and err_only_b and raw_a and raw_b:
         jittered_reconnect_pause()

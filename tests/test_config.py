@@ -321,7 +321,10 @@ def test_match_redis_class_tells():
     assert match_redis_dbsize_incoherent(True, ":0\r\n", "+OK\r\n")
     assert match_redis_dbsize_incoherent(True, "", ":0\r\n")
     assert match_redis_dbsize_incoherent(True, ":0\r\n", "-ERR unknown command `DBSIZE`\r\n")
-    assert match_redis_dbsize_incoherent(True, ":0\r\n", "-NOAUTH Authentication required.\r\n") is None
+    assert (
+        match_redis_dbsize_incoherent(True, ":0\r\n", "-NOAUTH Authentication required.\r\n")
+        is None
+    )
     assert match_redis_quit_zombie("+OK\r\n", "+PONG\r\n")
     assert match_redis_quit_zombie("+OK\r\n", "") is None
     assert match_redis_quit_zombie("-ERR\r\n", "+PONG\r\n") is None
@@ -444,8 +447,7 @@ def test_match_extra_protocol_class_tells():
     assert match_http_proxy_lure("HTTP/1.1 407 Proxy Authentication Required\r\n") is None
     assert (
         match_http_proxy_lure(
-            "HTTP/1.1 403 Forbidden\r\nServer: squid/6.13\r\n"
-            "X-Squid-Error: ERR_ACCESS_DENIED 0\r\n"
+            "HTTP/1.1 403 Forbidden\r\nServer: squid/6.13\r\nX-Squid-Error: ERR_ACCESS_DENIED 0\r\n"
         )
         is None
     )

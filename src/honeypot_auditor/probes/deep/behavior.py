@@ -379,8 +379,7 @@ def probe_llm_hallucination(host: str, port: int) -> list[Indicator]:
             trivial_times.append(elapsed)
         if trivial_times and all(t >= _LLM_SLOW_SECONDS for t in trivial_times):
             failures.append(
-                f"latency cadence: trivial cmds consistently slow "
-                f"(min={min(trivial_times):.2f}s)"
+                f"latency cadence: trivial cmds consistently slow (min={min(trivial_times):.2f}s)"
             )
 
         # Dual hash: identical path hashed twice must not drift on a real FS.
@@ -396,7 +395,9 @@ def probe_llm_hallucination(host: str, port: int) -> list[Indicator]:
             if digest:
                 digests.append(digest)
         if len(digests) == 2 and digests[0] != digests[1]:
-            failures.append(f"hash drift on {_LLM_HASH_PATH}: {digests[0][:12]}… vs {digests[1][:12]}…")
+            failures.append(
+                f"hash drift on {_LLM_HASH_PATH}: {digests[0][:12]}… vs {digests[1][:12]}…"
+            )
     finally:
         with suppress(Exception):
             client.close()

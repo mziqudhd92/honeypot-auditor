@@ -95,11 +95,7 @@ def probe_hassh(host: str, port: int) -> list[Indicator]:
             category="stack_fingerprint",
             triggered=rigid_triggered,
             protocol="ssh",
-            detail=(
-                "suppressed: covered by deep.hassh"
-                if rigid and triggered
-                else rigid_detail
-            ),
+            detail=("suppressed: covered by deep.hassh" if rigid and triggered else rigid_detail),
             evidence=json.dumps(
                 {"banner": banner, "kex": kex.kex[:160], "raw_kexinit": raw_kexinit}
             ),

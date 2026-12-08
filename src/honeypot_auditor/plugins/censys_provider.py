@@ -135,8 +135,7 @@ def censys_provider(ip: str, api_key: str | None) -> list[Indicator]:
             triggered=True,
             detail=(
                 "Censys current services show diverse legacy/DB/ICS families "
-                "(snapshot co-presence, not proven sudden emergence); "
-                + (ind.detail or "")
+                "(snapshot co-presence, not proven sudden emergence); " + (ind.detail or "")
             )[:500],
             evidence=ind.evidence,
             fidelity="medium",

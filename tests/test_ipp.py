@@ -29,7 +29,10 @@ _IPP_IDS = (
 
 _DATE_A = "Wed, 01 Jan 2020 00:00:00 GMT"
 _DATE_B = "Thu, 02 Jan 2020 12:00:00 GMT"
-_FIXED_CREDS = (("probeuser10", "probepass79"), ("hpa_highentropyuser0001", "HighEntropyPassw0rd!!!!!!!!"))
+_FIXED_CREDS = (
+    ("probeuser10", "probepass79"),
+    ("hpa_highentropyuser0001", "HighEntropyPassw0rd!!!!!!!!"),
+)
 
 
 def _http_bytes(
@@ -227,16 +230,12 @@ def test_ipp_truncated_body_not_path_facade():
         if first.startswith("GET / "):
             # Claim large body but deliver truncated payload
             head = (
-                "HTTP/1.1 200 OK\r\n"
-                + "".join(f"{k}: {v}\r\n" for k, v in hdrs.items())
-                + "\r\n"
+                "HTTP/1.1 200 OK\r\n" + "".join(f"{k}: {v}\r\n" for k, v in hdrs.items()) + "\r\n"
             ).encode() + short
             return head, ""
         if first.startswith("GET /_hpa_nonexistent_"):
             head = (
-                "HTTP/1.1 200 OK\r\n"
-                + "".join(f"{k}: {v}\r\n" for k, v in hdrs.items())
-                + "\r\n"
+                "HTTP/1.1 200 OK\r\n" + "".join(f"{k}: {v}\r\n" for k, v in hdrs.items()) + "\r\n"
             ).encode() + short
             return head, ""
         return _conformant_tcp("127.0.0.1", 631, payload)
@@ -564,7 +563,9 @@ def test_ipp_tls_fallback_on_record_layer():
             if first.startswith("DELETE"):
                 return _http_bytes(405, b"no", headers={"Server": "CUPS/2.4.2", "Date": _DATE_B})
             if first.startswith("GET /printers"):
-                return _http_bytes(200, _PRINTERS, headers={"Server": "CUPS/2.4.2", "Date": _DATE_B})
+                return _http_bytes(
+                    200, _PRINTERS, headers={"Server": "CUPS/2.4.2", "Date": _DATE_B}
+                )
             if first.startswith("GET /admin"):
                 return _http_bytes(
                     401,

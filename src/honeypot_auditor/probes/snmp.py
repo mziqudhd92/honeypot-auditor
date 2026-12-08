@@ -245,10 +245,7 @@ def build_request(
     varbind = _ber_sequence(_ber_oid(oid) + _ber_null())
     varbind_list = _ber_sequence(varbind)
     pdu = _ber_sequence(
-        _ber_integer(rid)
-        + _ber_integer(_ERR_NO_ERROR)
-        + _ber_integer(0)
-        + varbind_list,
+        _ber_integer(rid) + _ber_integer(_ERR_NO_ERROR) + _ber_integer(0) + varbind_list,
         tag=pdu_type,
     )
     return _ber_sequence(_ber_integer(version) + _ber_octet_string(community) + pdu)
@@ -497,9 +494,7 @@ def _query(
     pdu_type: int = _PDU_GET_REQUEST,
 ) -> tuple[bytes, SnmpMessage | None, str, int]:
     rid = secrets.randbelow(0x7FFFFFFF) if request_id is None else int(request_id)
-    packet = build_request(
-        community, oid, version=version, request_id=rid, pdu_type=pdu_type
-    )
+    packet = build_request(community, oid, version=version, request_id=rid, pdu_type=pdu_type)
     raw, err = udp_transact(host, port, packet)
     if err and not raw:
         return b"", None, closed_reason(err), rid
@@ -587,9 +582,7 @@ def probe_snmp(host: str, port: int) -> list[Indicator]:
     accepted: list[str] = []
     auth_evidence: list[str] = []
     for community in communities:
-        raw, msg, err, _rid = _query(
-            host, port, community, _OID_SYSDESCR, version=base_version
-        )
+        raw, msg, err, _rid = _query(host, port, community, _OID_SYSDESCR, version=base_version)
         if msg is not None and _is_successful_get(msg):
             accepted.append(community)
             auth_evidence.append(f"{community}: success GetResponse")
@@ -630,9 +623,7 @@ def probe_snmp(host: str, port: int) -> list[Indicator]:
                 "(RFC 1157 expects noSuchName; RFC 3416 expects exception tags)"
             )
         elif _is_nosuch_compliant(ns_msg):
-            nosuch_detail = (
-                f"compliant missing-OID handling (error_status={ns_msg.error_status})"
-            )
+            nosuch_detail = f"compliant missing-OID handling (error_status={ns_msg.error_status})"
         else:
             nosuch_detail = (
                 f"non-success reply for missing OID (error_status={ns_msg.error_status})"
@@ -682,9 +673,7 @@ def probe_snmp(host: str, port: int) -> list[Indicator]:
                 f"(returned {'.'.join(map(str, ret_oid))})"
             )
         else:
-            getnext_detail = (
-                f"GetNext non-success (error_status={gn_msg.error_status})"
-            )
+            getnext_detail = f"GetNext non-success (error_status={gn_msg.error_status})"
     elif gn_raw:
         getnext_hit = True
         getnext_detail = "unparseable reply to GetNextRequest"
@@ -706,9 +695,7 @@ def probe_snmp(host: str, port: int) -> list[Indicator]:
         ("sysObjectID.0", _OID_SYSOBJECTID, _TAG_OID),
         ("sysUpTime.0", _OID_SYSUPTIME, _TAG_TIMETICKS),
     ):
-        raw, msg, err, _rid = _query(
-            host, port, "public", oid, version=base_version
-        )
+        raw, msg, err, _rid = _query(host, port, "public", oid, version=base_version)
         if msg is None:
             if raw or err:
                 type_notes.append(f"{label}: unanswered/unparseable")
@@ -725,9 +712,7 @@ def probe_snmp(host: str, port: int) -> list[Indicator]:
             got_tag = msg.varbinds[0][2]
             if got_tag != expected_tag:
                 type_hit = True
-                type_notes.append(
-                    f"{label}: tag 0x{got_tag:02x} (expected 0x{expected_tag:02x})"
-                )
+                type_notes.append(f"{label}: tag 0x{got_tag:02x} (expected 0x{expected_tag:02x})")
             else:
                 type_notes.append(f"{label}: type ok (0x{expected_tag:02x})")
         elif _is_nosuch_compliant(msg):
@@ -881,15 +866,10 @@ def probe_snmp(host: str, port: int) -> list[Indicator]:
             skipped=type_skipped,
             skip_reason="sysObjectID/sysUpTime types not evaluated" if type_skipped else "",
             protocol="snmp",
-            detail=(
-                "; ".join(type_notes)
-                if type_notes
-                else "standard MIB types not evaluated"
-            ),
+            detail=("; ".join(type_notes) if type_notes else "standard MIB types not evaluated"),
             evidence="; ".join(type_notes)[:300],
             remediation=(
-                "Return OBJECT IDENTIFIER for sysObjectID and TimeTicks for sysUpTime "
-                "(RFC 1213)"
+                "Return OBJECT IDENTIFIER for sysObjectID and TimeTicks for sysUpTime (RFC 1213)"
             ),
             fidelity="high" if type_hit else "medium",
         ),

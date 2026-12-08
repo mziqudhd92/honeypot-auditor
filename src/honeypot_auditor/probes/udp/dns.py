@@ -404,14 +404,14 @@ def parse_dns_message(data: bytes) -> DnsMessage | None:
 
 
 def _encode_rr(rr: DnsRR) -> bytes:
-    return encode_qname(rr.name) + struct.pack(
-        "!HHIH", rr.rtype, rr.rclass, rr.ttl & 0xFFFFFFFF, len(rr.rdata)
-    ) + rr.rdata
+    return (
+        encode_qname(rr.name)
+        + struct.pack("!HHIH", rr.rtype, rr.rclass, rr.ttl & 0xFFFFFFFF, len(rr.rdata))
+        + rr.rdata
+    )
 
 
-def build_opt_rr(
-    *, udp_payload: int = 1232, version: int = 0, do: bool = False
-) -> DnsRR:
+def build_opt_rr(*, udp_payload: int = 1232, version: int = 0, do: bool = False) -> DnsRR:
     # OPT: NAME=root, TYPE=41, CLASS=UDP payload, TTL=ext-rcode|version|flags
     # DO (DNSSEC OK) is bit 15 of the flags field in the lower 16 bits of TTL.
     ttl = (version & 0xFF) << 16
@@ -502,10 +502,7 @@ def dns_tcp_exchange(
                     raw.extend(body)
                     return DnsTcpExchange(
                         (body,) if body else (),
-                        (
-                            f"TCP length {length} exceeds probe cap "
-                            f"{_MAX_TCP_DNS_MESSAGE}"
-                        ),
+                        (f"TCP length {length} exceeds probe cap {_MAX_TCP_DNS_MESSAGE}"),
                         bytes(raw),
                         declared_length=length,
                     )
@@ -521,11 +518,7 @@ def dns_tcp_exchange(
                 messages.append(body)
                 # Stop early on a definitive non-success AXFR reply.
                 msg = parse_dns_message(body)
-                if (
-                    msg is not None
-                    and msg.qtype == TYPE_AXFR
-                    and msg.rcode != RCODE_NOERROR
-                ):
+                if msg is not None and msg.qtype == TYPE_AXFR and msg.rcode != RCODE_NOERROR:
                     break
             return DnsTcpExchange(tuple(messages), "", bytes(raw))
     except (OSError, ImportError) as exc:
@@ -707,9 +700,7 @@ def _payload_sans_txid(data: bytes) -> bytes:
 def _probe_dns_tcp(host: str, port: int) -> list[Indicator]:
     """DNS-over-TCP: length framing, synthetic AXFR, large/TC, DO-bit DNSSEC."""
     if is_safe_mode():
-        return skip_suite(
-            _DNS_TCP_SKIP, "safe-mode: handshake-only probe", protocol="dns"
-        )
+        return skip_suite(_DNS_TCP_SKIP, "safe-mode: handshake-only probe", protocol="dns")
 
     qname = _mixed_case_qname()
     base_txid = secrets.randbelow(0x10000) or 1
@@ -757,9 +748,7 @@ def _probe_dns_tcp(host: str, port: int) -> list[Indicator]:
             if base_msg.tc:
                 large_hit = True
                 large_detail = "TC=1 on DNS-over-TCP (RFC 1035 §4.2.2 forbids truncation)"
-            elif declared > 512 and (
-                base_msg.end_pos < 0 or len(base_body) - base_msg.end_pos > 0
-            ):
+            elif declared > 512 and (base_msg.end_pos < 0 or len(base_body) - base_msg.end_pos > 0):
                 large_hit = True
                 slack = len(base_body) - (base_msg.end_pos if base_msg.end_pos >= 0 else 0)
                 large_detail = (
@@ -774,9 +763,7 @@ def _probe_dns_tcp(host: str, port: int) -> list[Indicator]:
     # --- synthetic AXFR for .invalid (one session, ≤3 messages) ---
     axfr_qname = f"hpa-axfr-{secrets.token_hex(2)}.invalid"
     axfr_txid = (base_txid + 11) % 0x10000 or 11
-    axfr_payload = build_query(
-        axfr_qname, txid=axfr_txid, rd=False, qtype=TYPE_AXFR
-    )
+    axfr_payload = build_query(axfr_qname, txid=axfr_txid, rd=False, qtype=TYPE_AXFR)
     axfr_ex = dns_tcp_exchange(host, port, axfr_payload, max_messages=3)
     axfr_skipped = bool(axfr_ex.error) and not axfr_ex.messages
     axfr_hit = False
@@ -786,8 +773,10 @@ def _probe_dns_tcp(host: str, port: int) -> list[Indicator]:
         if first is None:
             axfr_hit = True
             axfr_detail = "unparseable AXFR reply over TCP"
-        elif first.rcode == RCODE_NOERROR and first.ancount > 0 and any(
-            rr.rtype != TYPE_OPT for rr in first.answers
+        elif (
+            first.rcode == RCODE_NOERROR
+            and first.ancount > 0
+            and any(rr.rtype != TYPE_OPT for rr in first.answers)
         ):
             # Answer-section RRs only. Authority SOA on NOERROR is NODATA-style
             # and must not score as an AXFR façade by itself.
@@ -835,11 +824,7 @@ def _probe_dns_tcp(host: str, port: int) -> list[Indicator]:
                 "(ok; RRSIG absence alone not scored)"
             )
         # Large incoherent DO reply also feeds tcp_large when baseline was small.
-        if (
-            not large_hit
-            and do_msg is not None
-            and do_msg.tc
-        ):
+        if not large_hit and do_msg is not None and do_msg.tc:
             large_hit = True
             large_detail = "TC=1 on DNS-over-TCP DO reply"
         elif (
@@ -1040,9 +1025,7 @@ def _probe_dns_udp(host: str, port: int) -> list[Indicator]:
         and base_msg.question_name.lower() == qname.lower()
     ):
         case_hit = True
-        case_detail = (
-            f"QNAME casing rewritten: sent {qname!r} got {base_msg.question_name!r}"
-        )
+        case_detail = f"QNAME casing rewritten: sent {qname!r} got {base_msg.question_name!r}"
 
     # --- rcode stub (.invalid → NXDOMAIN) ---
     rcode_hit = False
@@ -1052,8 +1035,7 @@ def _probe_dns_udp(host: str, port: int) -> list[Indicator]:
         if any(rr.rtype != TYPE_OPT for rr in base_msg.answers):
             rcode_hit = True
             rcode_detail = (
-                f"NOERROR with {base_msg.ancount} answer RR(s) for .invalid "
-                "(expected NXDOMAIN)"
+                f"NOERROR with {base_msg.ancount} answer RR(s) for .invalid (expected NXDOMAIN)"
             )
     elif base_msg.rcode == RCODE_NXDOMAIN:
         rcode_detail = "NXDOMAIN for .invalid (ok)"
@@ -1082,10 +1064,7 @@ def _probe_dns_udp(host: str, port: int) -> list[Indicator]:
         fac_msg = parse_dns_message(fac_ex.data)
         if fac_msg is not None and fac_msg.qr == 1 and fac_msg.rcode == RCODE_NOERROR:
             facade_hit = True
-            facade_detail = (
-                f"illegal OPCODE={OPCODE_ILLEGAL} answered "
-                f"rcode=0 (NOERROR) qr=1"
-            )
+            facade_detail = f"illegal OPCODE={OPCODE_ILLEGAL} answered rcode=0 (NOERROR) qr=1"
         elif fac_msg is not None and fac_msg.rcode in _CLEAN_ILLEGAL_OPCODE_RCODES:
             facade_detail = (
                 f"illegal OPCODE={OPCODE_ILLEGAL} answered "
@@ -1112,9 +1091,7 @@ def _probe_dns_udp(host: str, port: int) -> list[Indicator]:
     clone_detail = "distinct replies"
     if clone_ex.data and base_ex.data and clone_ex.data == base_ex.data:
         clone_hit = True
-        clone_detail = (
-            f"bitwise-identical UDP payloads for txid {base_txid} and {clone_txid}"
-        )
+        clone_detail = f"bitwise-identical UDP payloads for txid {base_txid} and {clone_txid}"
         # Identical bytes with distinct request IDs also imply txid mismatch on at least one.
         if not txid_hit:
             txid_hit = True
@@ -1126,9 +1103,7 @@ def _probe_dns_udp(host: str, port: int) -> list[Indicator]:
 
     # --- EDNS OPT ---
     edns_txid = (base_txid + 4) % 0x10000 or 4
-    edns_payload = build_query(
-        qname, txid=edns_txid, rd=True, opt=build_opt_rr(udp_payload=1232)
-    )
+    edns_payload = build_query(qname, txid=edns_txid, rd=True, opt=build_opt_rr(udp_payload=1232))
     edns_ex = _exchange(host, port, edns_payload)
     edns_skipped = bool(edns_ex.error) and not edns_ex.data
     edns_hit = False
@@ -1214,10 +1189,9 @@ def _probe_dns_udp(host: str, port: int) -> list[Indicator]:
         if serials_a and serials_b and serials_a[0] == serials_b[0]:
             state_hit = True
             state_detail = f"frozen SOA serial {serials_a[0]} across re-query"
-        elif (
-            (base_msg.ancount > 0 or bool(serials_a))
-            and _payload_sans_txid(base_ex.data) == _payload_sans_txid(state_ex.data)
-        ):
+        elif (base_msg.ancount > 0 or bool(serials_a)) and _payload_sans_txid(
+            base_ex.data
+        ) == _payload_sans_txid(state_ex.data):
             state_hit = True
             state_detail = "bitwise-identical answer payload across re-query (ignoring txid)"
         else:
@@ -1335,9 +1309,7 @@ def _probe_dns_udp(host: str, port: int) -> list[Indicator]:
                 protocol="dns",
                 detail=clone_detail,
                 evidence=(
-                    f"len={len(base_ex.data)} match={clone_hit}"
-                    if clone_ex.data
-                    else clone_detail
+                    f"len={len(base_ex.data)} match={clone_hit}" if clone_ex.data else clone_detail
                 ),
                 remediation="Build per-request responses that echo the query ID",
                 fidelity="decisive",

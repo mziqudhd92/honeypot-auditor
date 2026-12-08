@@ -36,7 +36,9 @@ def _ntlm_av_labels(meta: dict[str, Any]) -> dict[str, str]:
 
     try:
         out["av_hostname"] = _name(ntlm.NTLMSSP_AV_HOSTNAME) or _name(ntlm.NTLMSSP_AV_DNS_HOSTNAME)
-        out["av_domain"] = _name(ntlm.NTLMSSP_AV_DOMAINNAME) or _name(ntlm.NTLMSSP_AV_DNS_DOMAINNAME)
+        out["av_domain"] = _name(ntlm.NTLMSSP_AV_DOMAINNAME) or _name(
+            ntlm.NTLMSSP_AV_DNS_DOMAINNAME
+        )
     except Exception:
         return {"av_hostname": "", "av_domain": ""}
     return out

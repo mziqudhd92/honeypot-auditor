@@ -75,7 +75,7 @@ def _run(replies: list[Reply], *, port: int = _DST):
 def test_ssdp_builders_and_parse_round_trip():
     req = ssdp.build_msearch("192.0.2.10", 1900, st="upnp:rootdevice", mx=1)
     assert req.startswith(b"M-SEARCH * HTTP/1.1\r\n")
-    assert b'ST: upnp:rootdevice\r\n' in req
+    assert b"ST: upnp:rootdevice\r\n" in req
     assert b"MX: 1\r\n" in req
     assert b'MAN: "ssdp:discover"\r\n' in req
 
@@ -215,9 +215,9 @@ def test_ssdp_method_stub_on_garbage_request():
     )
     by_id = {i.id: i for i in inds}
     assert by_id["ssdp.method_stub"].triggered
-    assert any(
-        not c["payload"].startswith(b"M-SEARCH") for c in mock.calls
-    ), "expected a non-M-SEARCH probe exchange"
+    assert any(not c["payload"].startswith(b"M-SEARCH") for c in mock.calls), (
+        "expected a non-M-SEARCH probe exchange"
+    )
 
 
 def test_ssdp_ext_header_missing():
@@ -294,8 +294,6 @@ def test_ssdp_helpers_cache_control_and_location_uri():
         "upnp:rootdevice",
     )
     assert not ssdp._usn_embeds_st("uuid:aaaa::ssdp:all", "upnp:rootdevice")
-
-
 
 
 def test_ssdp_man_facade_without_man_header():

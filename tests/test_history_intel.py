@@ -30,9 +30,7 @@ def test_eip_web_mail_ssh_burst_not_high_fidelity():
 
 def test_diverse_legacy_db_ics_is_high_sudden_buffet():
     ports = [23, 445, 3306, 6379, 21, 1433, 5432, 502]  # 8 ports, ≥4 families
-    rows = [
-        {"port": p, "transport": "tcp", "timestamp": _ts(0.5), "product": ""} for p in ports
-    ]
+    rows = [{"port": p, "transport": "tcp", "timestamp": _ts(0.5), "product": ""} for p in ports]
     ind = evaluate_sudden_buffet(rows)
     assert ind is not None
     assert ind.triggered is True
@@ -120,9 +118,7 @@ def test_unparseable_timestamps_excluded_from_window():
 
 def test_old_timestamps_outside_window_excluded():
     ports = [23, 445, 3306, 6379, 21, 1433, 5432, 502]
-    rows = [
-        {"port": p, "transport": "tcp", "timestamp": _ts(30), "product": ""} for p in ports
-    ]
+    rows = [{"port": p, "transport": "tcp", "timestamp": _ts(30), "product": ""} for p in ports]
     assert evaluate_sudden_buffet(rows) is None
 
 
@@ -170,7 +166,12 @@ def test_shodan_history_flag_schedules_without_key():
         deep=False,
         safe_mode=True,
     )
-    prev = (settings.osint_only, settings.passive_first, settings.passive_first_confirm, settings.safe_mode)
+    prev = (
+        settings.osint_only,
+        settings.passive_first,
+        settings.passive_first_confirm,
+        settings.safe_mode,
+    )
     settings.osint_only = False
     settings.passive_first = False
     settings.passive_first_confirm = False

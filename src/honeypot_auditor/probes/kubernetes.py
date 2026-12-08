@@ -182,9 +182,7 @@ def _http_exchange(
         hdrs.setdefault("Content-Type", "application/json")
         hdrs["Content-Length"] = str(len(body))
     request = (
-        f"{method} {path} HTTP/1.1\r\n"
-        + "".join(f"{k}: {v}\r\n" for k, v in hdrs.items())
-        + "\r\n"
+        f"{method} {path} HTTP/1.1\r\n" + "".join(f"{k}: {v}\r\n" for k, v in hdrs.items()) + "\r\n"
     ).encode("ascii", "replace") + body
     try:
         with _open_socket(host, port) as sock:
@@ -326,7 +324,10 @@ def _stock_version_assessment(doc: dict[str, Any]) -> tuple[str | None, bool]:
             hits.append(f"gitVersion~{token}")
             decisive = True
             break
-    if not any(h.startswith("gitVersion") for h in hits) and git_version in _STOCK_GITVERSIONS_GENERIC:
+    if (
+        not any(h.startswith("gitVersion") for h in hits)
+        and git_version in _STOCK_GITVERSIONS_GENERIC
+    ):
         hits.append(f"gitVersion={git_version}")
     for token in _STOCK_PLATFORM_DECISIVE:
         if token in plat_low:
@@ -376,8 +377,7 @@ def _state_version_drift(
         and not _looks_like_api_not_found(apis_status, apis_doc)
     ):
         notes.append(
-            f"GET /apis status=200 is not APIGroupList-shaped "
-            f"(keys={sorted(apis_doc)[:8]})"
+            f"GET /apis status=200 is not APIGroupList-shaped (keys={sorted(apis_doc)[:8]})"
         )
     if notes:
         return True, "; ".join(notes)
@@ -469,8 +469,11 @@ def probe_kubernetes(host: str, port: int) -> list[Indicator]:
             ver_status, ver_body = unlocked
             version_ok = True
             auth_from_challenge = True
-        elif auth_ok == 0 and bool(auth_err) and auth_notes and all(
-            "unanswered" in n for n in auth_notes
+        elif (
+            auth_ok == 0
+            and bool(auth_err)
+            and auth_notes
+            and all("unanswered" in n for n in auth_notes)
         ):
             auth_skipped = True
 
@@ -489,10 +492,7 @@ def probe_kubernetes(host: str, port: int) -> list[Indicator]:
     elif health_skipped:
         health_detail = health_err or "health endpoints unreachable"
     else:
-        health_detail = (
-            f"{health_path} not ok (status={health_status}, "
-            f"body={health_body[:80]!r})"
-        )
+        health_detail = f"{health_path} not ok (status={health_status}, body={health_body[:80]!r})"
 
     if auth_from_challenge and version_ok and version_doc is not None:
         version_detail = (
@@ -528,7 +528,9 @@ def probe_kubernetes(host: str, port: int) -> list[Indicator]:
                         skip_reason=health_err if health_skipped else "",
                         protocol="kubernetes",
                         detail=health_detail if (health_body or health_status) else health_err,
-                        evidence=(health_body[:400].decode("utf-8", "replace") if health_body else ""),
+                        evidence=(
+                            health_body[:400].decode("utf-8", "replace") if health_body else ""
+                        ),
                         remediation="Return HTTP 200 with body 'ok' on /livez and /healthz",
                         fidelity="high" if health_framing_hit else "medium",
                     )
@@ -575,7 +577,9 @@ def probe_kubernetes(host: str, port: int) -> list[Indicator]:
                         skip_reason=health_err if health_skipped else "",
                         protocol="kubernetes",
                         detail=health_detail,
-                        evidence=(health_body[:400].decode("utf-8", "replace") if health_body else ""),
+                        evidence=(
+                            health_body[:400].decode("utf-8", "replace") if health_body else ""
+                        ),
                         remediation="Return HTTP 200 with body 'ok' on /livez and /healthz",
                     )
                 )
@@ -679,8 +683,7 @@ def probe_kubernetes(host: str, port: int) -> list[Indicator]:
             )
         else:
             unauth_detail = (
-                f"/api/v1 status={v1_status} "
-                f"keys={sorted(v1_doc)[:8] if v1_doc else []}"
+                f"/api/v1 status={v1_status} keys={sorted(v1_doc)[:8] if v1_doc else []}"
             )
 
     # --- /apis discovery shape ---
@@ -692,17 +695,14 @@ def probe_kubernetes(host: str, port: int) -> list[Indicator]:
     if not apis_skipped:
         if apis_status == 200 and apis_doc is not None and _is_api_group_list(apis_doc):
             groups = apis_doc.get("groups")
-            apis_detail = (
-                f"/apis ok groups={len(groups) if isinstance(groups, list) else 0}"
-            )
+            apis_detail = f"/apis ok groups={len(groups) if isinstance(groups, list) else 0}"
         elif apis_status in {401, 403}:
             apis_skipped = True
             apis_detail = f"/apis denied (status={apis_status})"
         elif apis_status == 200 and _is_version_doc(apis_doc):
             apis_hit = True
             apis_detail = (
-                "GET /apis returned a version-shaped document "
-                "(expected kind=APIGroupList)"
+                "GET /apis returned a version-shaped document (expected kind=APIGroupList)"
             )
         elif apis_status == 200:
             apis_hit = True
@@ -729,9 +729,8 @@ def probe_kubernetes(host: str, port: int) -> list[Indicator]:
     elif auth_notes:
         # Challenged anonymous /version; Bearer did not fully unlock.
         auth_hit = False
-        auth_detail = (
-            "anonymous GET /version challenged; "
-            + ("; ".join(auth_notes) if auth_notes else "Bearer did not unlock /version")
+        auth_detail = "anonymous GET /version challenged; " + (
+            "; ".join(auth_notes) if auth_notes else "Bearer did not unlock /version"
         )
     else:
         auth_hit = False
@@ -763,7 +762,12 @@ def probe_kubernetes(host: str, port: int) -> list[Indicator]:
             apis_status=apis_status,
         )
         # Avoid double-counting pure /apis shape failures already scored as apis_framing.
-        if state_hit and apis_hit and "APIGroupList" in state_detail and "drifted" not in state_detail:
+        if (
+            state_hit
+            and apis_hit
+            and "APIGroupList" in state_detail
+            and "drifted" not in state_detail
+        ):
             state_hit = False
             state_detail = "version identity stable; /apis shape scored separately"
     rtt_note = rtt_evidence(pause_s * 1000.0)

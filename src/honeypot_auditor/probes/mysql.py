@@ -36,7 +36,11 @@ _MYSQL_SKIP = (
         "static_signature",
     ),
     ("mysql.persist", "MySQL drops the session after one access-denied", "state_nonpersist"),
-    ("mysql.seq_order", "MySQL returns an emulator seq FSM on wrong auth packet sequence", "state_nonpersist"),
+    (
+        "mysql.seq_order",
+        "MySQL returns an emulator seq FSM on wrong auth packet sequence",
+        "state_nonpersist",
+    ),
     ("mysql.ssl_drop", "MySQL silently drops on CLIENT_SSL handshake request", "state_nonpersist"),
     (
         "mysql.auth_error_clone",

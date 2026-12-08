@@ -318,7 +318,9 @@ def probe_ssdp(host: str, port: int) -> list[Indicator]:
     )
     if baseline.error and not baseline.data:
         return [
-            skipped_indicator(*spec, closed_reason(baseline.error), protocol="ssdp", error=baseline.error)
+            skipped_indicator(
+                *spec, closed_reason(baseline.error), protocol="ssdp", error=baseline.error
+            )
             for spec in _SSDP_SKIP
         ]
 
@@ -380,7 +382,9 @@ def probe_ssdp(host: str, port: int) -> list[Indicator]:
     stock_detail = (
         f"stock lure token {stock_token!r} in SERVER"
         if stock_hit
-        else f"SERVER={server!r}" if server else "no SERVER header"
+        else f"SERVER={server!r}"
+        if server
+        else "no SERVER header"
     )
 
     location = base_msg.headers.get("location", "")
@@ -388,7 +392,9 @@ def probe_ssdp(host: str, port: int) -> list[Indicator]:
     loop_detail = (
         f"LOCATION host is loopback ({location!r})"
         if loop_hit
-        else f"LOCATION={location!r}" if location else "no LOCATION header"
+        else f"LOCATION={location!r}"
+        if location
+        else "no LOCATION header"
     )
 
     # --- RFC / DA header honesty on baseline 200 OK (no extra packets) ---
@@ -435,11 +441,7 @@ def probe_ssdp(host: str, port: int) -> list[Indicator]:
         usn_detail = (
             f"USN={usn!r} does not embed ST={st_val!r}"
             if usn_hit
-            else (
-                f"USN={usn!r} embeds ST={st_val!r}"
-                if st_val
-                else "no ST to compare against USN"
-            )
+            else (f"USN={usn!r} embeds ST={st_val!r}" if st_val else "no ST to compare against USN")
         )
 
         loc = msg.headers.get("location", "")
@@ -451,7 +453,16 @@ def probe_ssdp(host: str, port: int) -> list[Indicator]:
             if loc_uri_hit
             else (f"LOCATION={loc!r}" if loc else "no LOCATION header")
         )
-        return ext_hit, ext_detail, cc_hit, cc_detail, usn_hit, usn_detail, loc_uri_hit, loc_uri_detail
+        return (
+            ext_hit,
+            ext_detail,
+            cc_hit,
+            cc_detail,
+            usn_hit,
+            usn_detail,
+            loc_uri_hit,
+            loc_uri_detail,
+        )
 
     (
         ext_hit,
@@ -478,9 +489,7 @@ def probe_ssdp(host: str, port: int) -> list[Indicator]:
             clone_hit = True
             clone_detail = "bitwise-identical SSDP body for two distinct ST values"
         else:
-            clone_detail = (
-                f"distinct replies ({len(baseline.data)} vs {len(second.data)} bytes)"
-            )
+            clone_detail = f"distinct replies ({len(baseline.data)} vs {len(second.data)} bytes)"
         second_msg = parse_ssdp_message(second.data)
         if second_msg is not None and second_msg.status_code == 200:
             second_st = second_msg.headers.get("st", "")
@@ -527,9 +536,9 @@ def probe_ssdp(host: str, port: int) -> list[Indicator]:
         clone_detail = f"no reply to secondary ST ({closed_reason(second.error)}; ok)"
 
     # 3) Method stub — garbage non-M-SEARCH must not earn 200 OK SSDP.
-    garbage = (
-        f"HPAUDIT * HTTP/1.1\r\nHOST: {host}:{port}\r\nContent-Length: 0\r\n\r\n"
-    ).encode("ascii")
+    garbage = (f"HPAUDIT * HTTP/1.1\r\nHOST: {host}:{port}\r\nContent-Length: 0\r\n\r\n").encode(
+        "ascii"
+    )
     stub_ex = udp_exchange(host, port, garbage, connected=False)
     stub_hit = False
     stub_detail = "non-M-SEARCH unanswered (ok)"
@@ -597,9 +606,7 @@ def probe_ssdp(host: str, port: int) -> list[Indicator]:
                 else f"nonsense-HOST reply {host_msg.start_line}"
             )
     elif host_ex.error:
-        host_detail = (
-            f"M-SEARCH with nonsense HOST unanswered ({closed_reason(host_ex.error)}; ok)"
-        )
+        host_detail = f"M-SEARCH with nonsense HOST unanswered ({closed_reason(host_ex.error)}; ok)"
 
     evidence = baseline.data[:600].decode("latin-1", "replace")
 

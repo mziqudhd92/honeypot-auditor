@@ -735,7 +735,10 @@ def test_dns_arbitrary_auth_and_state_hits():
         patch.object(
             dns,
             "entropy_varied_creds",
-            return_value=(("user_low", "pass_low"), ("user_HIGH_entropy_xx", "pass_HIGH_entropy_yy")),
+            return_value=(
+                ("user_low", "pass_low"),
+                ("user_HIGH_entropy_xx", "pass_HIGH_entropy_yy"),
+            ),
         ),
     ):
         inds = dns.probe_dns("127.0.0.1", 53)

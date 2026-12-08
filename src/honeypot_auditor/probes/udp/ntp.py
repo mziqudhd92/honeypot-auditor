@@ -270,11 +270,7 @@ def _exchange(host: str, port: int, payload: bytes):
 
 
 def _is_rate_deny_kod(msg: NtpPacket) -> bool:
-    return (
-        msg.stratum == 0
-        and msg.mode == _MODE_SERVER
-        and msg.reference_id in (b"RATE", b"DENY")
-    )
+    return msg.stratum == 0 and msg.mode == _MODE_SERVER and msg.reference_id in (b"RATE", b"DENY")
 
 
 def _timestamps_non_monotonic(msgs: list[NtpPacket]) -> tuple[bool, str]:
@@ -295,8 +291,7 @@ def _timestamps_non_monotonic(msgs: list[NtpPacket]) -> tuple[bool, str]:
         for i in range(1, len(vals)):
             if vals[i] and vals[i - 1] and vals[i] < vals[i - 1]:
                 return True, (
-                    f"{label} timestamp went backwards "
-                    f"({vals[i - 1]:#x} -> {vals[i]:#x})"
+                    f"{label} timestamp went backwards ({vals[i - 1]:#x} -> {vals[i]:#x})"
                 )
     return False, "timestamps advance across exchanges"
 
@@ -392,8 +387,7 @@ def probe_ntp(host: str, port: int) -> list[Indicator]:
     if base_msg.stratum == 0 and not _is_kiss_code(base_msg.reference_id):
         stratum_hit = True
         stratum_detail = (
-            "stratum 0 without a kiss-o'-death ASCII refid "
-            f"(refid={base_msg.reference_id!r})"
+            f"stratum 0 without a kiss-o'-death ASCII refid (refid={base_msg.reference_id!r})"
         )
     elif base_msg.stratum >= 16:
         stratum_hit = True
@@ -469,9 +463,7 @@ def probe_ntp(host: str, port: int) -> list[Indicator]:
     stock_token = _stock_refid_token(base_msg.reference_id)
     stock_hit = bool(stock_token)
     stock_detail = (
-        f"refid lure token {stock_token!r}"
-        if stock_hit
-        else f"refid={base_msg.reference_id!r}"
+        f"refid lure token {stock_token!r}" if stock_hit else f"refid={base_msg.reference_id!r}"
     )
 
     # --- arbitrary auth / KoD absent: short mode-3 burst (2–3 extras) ---
@@ -595,8 +587,7 @@ def probe_ntp(host: str, port: int) -> list[Indicator]:
             protocol="ntp",
             detail=clock_detail,
             evidence=(
-                f"precision={base_msg.precision} poll={base_msg.poll} "
-                f"stratum={base_msg.stratum}"
+                f"precision={base_msg.precision} poll={base_msg.poll} stratum={base_msg.stratum}"
             ),
             remediation=(
                 "Report a plausible signed precision exponent (−30..−6) and poll "

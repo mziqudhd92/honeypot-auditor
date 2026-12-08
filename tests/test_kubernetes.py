@@ -11,7 +11,9 @@ from honeypot_auditor.models import Indicator
 from honeypot_auditor.settings import settings
 
 
-def _http_bytes(status: int, body: dict | list | str | bytes, *, headers: dict[str, str] | None = None) -> bytes:
+def _http_bytes(
+    status: int, body: dict | list | str | bytes, *, headers: dict[str, str] | None = None
+) -> bytes:
     if isinstance(body, (dict, list)):
         payload = json.dumps(body).encode()
     elif isinstance(body, str):
@@ -84,15 +86,30 @@ def _conformant_exchange(host, port, method, path, **kwargs):
     if method == "GET" and path == "/version":
         return 200, {"content-type": "application/json"}, json.dumps(_VERSION).encode(), ""
     if method == "DELETE" and path == "/version":
-        return 405, {"content-type": "application/json"}, b'{"kind":"Status","status":"Failure"}', ""
+        return (
+            405,
+            {"content-type": "application/json"},
+            b'{"kind":"Status","status":"Failure"}',
+            "",
+        )
     if method == "GET" and path == "/api":
         return 200, {"content-type": "application/json"}, json.dumps(_API_VERSIONS).encode(), ""
     if method == "GET" and path == "/apis":
         return 200, {"content-type": "application/json"}, json.dumps(_API_GROUP_LIST).encode(), ""
     if method == "GET" and path.startswith("/_hpa_nonexistent_"):
-        return 404, {"content-type": "application/json"}, b'{"kind":"Status","status":"Failure","code":404}', ""
+        return (
+            404,
+            {"content-type": "application/json"},
+            b'{"kind":"Status","status":"Failure","code":404}',
+            "",
+        )
     if method == "GET" and path == "/api/v1":
-        return 200, {"content-type": "application/json"}, json.dumps(_API_RESOURCE_LIST).encode(), ""
+        return (
+            200,
+            {"content-type": "application/json"},
+            json.dumps(_API_RESOURCE_LIST).encode(),
+            "",
+        )
     return 0, {}, b"", "unexpected"
 
 

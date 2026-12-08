@@ -473,9 +473,7 @@ def test_docker_version_framing_skips_deep_probes():
     by_id = {ind.id: ind for ind in inds}
     assert not by_id["docker.ping_framing"].triggered
     assert by_id["docker.version_framing"].triggered
-    assert all(
-        i.skipped or i.id in {"docker.ping_framing", "docker.version_framing"} for i in inds
-    )
+    assert all(i.skipped or i.id in {"docker.ping_framing", "docker.version_framing"} for i in inds)
     assert len(inds) == 10
 
 

@@ -437,8 +437,11 @@ def probe_docker(host: str, port: int) -> list[Indicator]:
                 auth_notes.append(f"{label}: Basic unlocked /version (status=200)")
             else:
                 auth_notes.append(f"{label}: Basic status={a_status}")
-        if auth_ok == 2 and unlocked is not None and version is not None and _is_docker_version(
-            version
+        if (
+            auth_ok == 2
+            and unlocked is not None
+            and version is not None
+            and _is_docker_version(version)
         ):
             ver_status, ver_body = unlocked
             version_ok = True
@@ -667,7 +670,9 @@ def probe_docker(host: str, port: int) -> list[Indicator]:
                 f"GET /containers/json status=200 is not a JSON array "
                 f"(type={type(c_parsed).__name__})"
             )
-        elif _looks_like_api_not_found(c_status, _as_dict(c_parsed) if isinstance(c_parsed, dict) else None):
+        elif _looks_like_api_not_found(
+            c_status, _as_dict(c_parsed) if isinstance(c_parsed, dict) else None
+        ):
             containers_skipped = True
             containers_detail = f"/containers/json denied/unavailable (status={c_status})"
         else:
@@ -688,8 +693,8 @@ def probe_docker(host: str, port: int) -> list[Indicator]:
         # non-speaker exit — kept for consistent detail if framing policy changes).
         auth_hit = False
         auth_detail = "; ".join(auth_notes)
-        auth_skipped = auth_ok == 0 and bool(auth_err) and all(
-            "unanswered" in n for n in auth_notes
+        auth_skipped = (
+            auth_ok == 0 and bool(auth_err) and all("unanswered" in n for n in auth_notes)
         )
     else:
         auth_hit = False
@@ -709,9 +714,7 @@ def probe_docker(host: str, port: int) -> list[Indicator]:
         state_skipped = True
         state_hit = False
         state_detail = closed_reason(state_err)
-    elif s_status in {401, 403} or (
-        _looks_like_api_not_found(s_status, s_doc) and s_status != 200
-    ):
+    elif s_status in {401, 403} or (_looks_like_api_not_found(s_status, s_doc) and s_status != 200):
         state_skipped = True
         state_hit = False
         state_detail = f"/info denied/unavailable for coherence check (status={s_status})"

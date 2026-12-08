@@ -166,9 +166,7 @@ def test_mqtt_message_bus_missing_route():
     pub = ScriptedSocket(_connack(0))
     with patch.object(mqtt, "create_connection", side_effect=[sub, pub]):
         with patch.object(mqtt.settings, "timeout_seconds", 0.05):
-            hit, skipped, detail, _ = mqtt._message_bus_check(
-                "127.0.0.1", 1883, _anon_builder
-            )
+            hit, skipped, detail, _ = mqtt._message_bus_check("127.0.0.1", 1883, _anon_builder)
     assert hit and not skipped
     assert "no routed PUBLISH" in detail
 
@@ -176,9 +174,7 @@ def test_mqtt_message_bus_missing_route():
 def test_mqtt_message_bus_suback_failure_is_skipped():
     sub = ScriptedSocket(_connack(0), _suback(return_code=0x80))
     with patch.object(mqtt, "create_connection", side_effect=[sub]):
-        hit, skipped, detail, _ = mqtt._message_bus_check(
-            "127.0.0.1", 1883, _anon_builder
-        )
+        hit, skipped, detail, _ = mqtt._message_bus_check("127.0.0.1", 1883, _anon_builder)
     assert not hit and skipped
     assert "SUBSCRIBE denied" in detail
 
@@ -209,9 +205,7 @@ def test_mqtt_message_bus_delivers_canary():
 
     with patch.object(mqtt, "build_publish", side_effect=capture_publish):
         with patch.object(mqtt, "create_connection", side_effect=[sub, pub]):
-            hit, skipped, detail, _ = mqtt._message_bus_check(
-                "127.0.0.1", 1883, _anon_builder
-            )
+            hit, skipped, detail, _ = mqtt._message_bus_check("127.0.0.1", 1883, _anon_builder)
     assert not hit and not skipped
     assert "received publisher payload" in detail
 
@@ -263,9 +257,7 @@ def test_mqtt_session_resume_hollow():
     peer = ScriptedSocket(_connack(0))
     with patch.object(mqtt, "create_connection", side_effect=[setup, resume, peer]):
         with patch.object(mqtt.settings, "timeout_seconds", 0.05):
-            hit, skipped, detail, _ = mqtt._session_resume_check(
-                "127.0.0.1", 1883, _anon_builder
-            )
+            hit, skipped, detail, _ = mqtt._session_resume_check("127.0.0.1", 1883, _anon_builder)
     assert hit and not skipped
     assert "session_present=1" in detail
 
@@ -273,9 +265,7 @@ def test_mqtt_session_resume_hollow():
 def test_mqtt_session_resume_suback_failure_is_skipped():
     setup = ScriptedSocket(_connack(0), _suback(return_code=0x80))
     with patch.object(mqtt, "create_connection", side_effect=[setup]):
-        hit, skipped, detail, _ = mqtt._session_resume_check(
-            "127.0.0.1", 1883, _anon_builder
-        )
+        hit, skipped, detail, _ = mqtt._session_resume_check("127.0.0.1", 1883, _anon_builder)
     assert not hit and skipped
     assert "SUBSCRIBE denied" in detail
 
@@ -284,9 +274,7 @@ def test_mqtt_session_resume_absent_is_skipped():
     setup = ScriptedSocket(_connack(0), _suback())
     resume = ScriptedSocket(_connack(0, session_present=0))
     with patch.object(mqtt, "create_connection", side_effect=[setup, resume]):
-        hit, skipped, _, _ = mqtt._session_resume_check(
-            "127.0.0.1", 1883, _anon_builder
-        )
+        hit, skipped, _, _ = mqtt._session_resume_check("127.0.0.1", 1883, _anon_builder)
     assert not hit and skipped
 
 
@@ -294,9 +282,7 @@ def test_mqtt_keepalive_zombie():
     sock = ScriptedSocket(_connack(0), _pingresp())
     with patch.object(mqtt, "_KEEPALIVE_WAIT", 0):
         with patch.object(mqtt, "create_connection", side_effect=[sock]):
-            hit, skipped, detail, _ = mqtt._keepalive_zombie_check(
-                "127.0.0.1", 1883, _anon_builder
-            )
+            hit, skipped, detail, _ = mqtt._keepalive_zombie_check("127.0.0.1", 1883, _anon_builder)
     assert hit and not skipped
     assert "PINGRESP after" in detail
 
@@ -305,9 +291,7 @@ def test_mqtt_keepalive_non_pingresp_is_skipped():
     sock = ScriptedSocket(_connack(0), _connack(0))  # garbage after idle
     with patch.object(mqtt, "_KEEPALIVE_WAIT", 0):
         with patch.object(mqtt, "create_connection", side_effect=[sock]):
-            hit, skipped, detail, _ = mqtt._keepalive_zombie_check(
-                "127.0.0.1", 1883, _anon_builder
-            )
+            hit, skipped, detail, _ = mqtt._keepalive_zombie_check("127.0.0.1", 1883, _anon_builder)
     assert not hit and skipped
     assert "inconclusive" in detail
 

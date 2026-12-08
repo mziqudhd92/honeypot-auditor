@@ -37,9 +37,7 @@ def _encode_nbname(name: str) -> bytes:
     Each nibble becomes one character at ``'A' + nibble`` (32 encoded bytes total).
     """
     padded = name.upper().ljust(15)[:15] + "\x00"
-    encoded = "".join(
-        chr((b >> 4) + 0x41) + chr((b & 0x0F) + 0x41) for b in padded.encode("ascii")
-    )
+    encoded = "".join(chr((b >> 4) + 0x41) + chr((b & 0x0F) + 0x41) for b in padded.encode("ascii"))
     return bytes([len(encoded)]) + encoded.encode("ascii") + b"\x00"
 
 

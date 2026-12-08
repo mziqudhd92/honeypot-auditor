@@ -87,7 +87,9 @@ def match_mysql_scramble_frozen(scramble_a: bytes, scramble_b: bytes) -> str | N
     return "handshake scramble frozen across reconnects"
 
 
-def match_mysql_auth_error_clone(raw_a: bytes, raw_b: bytes, user_a: str, user_b: str) -> str | None:
+def match_mysql_auth_error_clone(
+    raw_a: bytes, raw_b: bytes, user_a: str, user_b: str
+) -> str | None:
     """Two access-denied packets for distinct users are bitwise-identical.
 
     Real mysqld embeds ``user@host`` in the 1045 message. Identical fixed

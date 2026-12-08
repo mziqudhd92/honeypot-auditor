@@ -44,7 +44,11 @@ warnings.filterwarnings("ignore", message="Unverified HTTPS request")
 _log = logging.getLogger(__name__)
 
 _HTTP_SKIP = (
-    ("http.arbitrary_auth", "HTTP accepts two entropy-varied Basic pairs on a protected path", "arbitrary_auth"),
+    (
+        "http.arbitrary_auth",
+        "HTTP accepts two entropy-varied Basic pairs on a protected path",
+        "arbitrary_auth",
+    ),
     (
         "http.state_nonpersist",
         "HTTP session cookie / POST body is not retained across reconnect",
@@ -356,33 +360,22 @@ def probe_http(host: str, port: int) -> list[Indicator]:
             b"\r\n"
             b"5\r\nhpa=1\r\n"
         )
-        chunked_raw, chunked_err = tcp_transact(
-            host, port, chunked_req, recv_first=False
-        )
+        chunked_raw, chunked_err = tcp_transact(host, port, chunked_req, recv_first=False)
         chunked_first = (
-            chunked_raw.decode("latin-1", "replace").split("\r\n", 1)[0]
-            if chunked_raw
-            else ""
+            chunked_raw.decode("latin-1", "replace").split("\r\n", 1)[0] if chunked_raw else ""
         )
         chunked_code = _status_code(chunked_first)
         if 200 <= chunked_code < 300:
             chunked_hit = True
-            chunked_detail = (
-                f"replied {chunked_first[:60]} before the terminal chunk arrived"
-            )
+            chunked_detail = f"replied {chunked_first[:60]} before the terminal chunk arrived"
         elif chunked_code:
             chunked_detail = (
-                f"status {chunked_code} before the terminal chunk is an error "
-                f"response (not scored)"
+                f"status {chunked_code} before the terminal chunk is an error response (not scored)"
             )
         elif chunked_raw:
-            chunked_detail = (
-                f"non-HTTP bytes before terminal chunk ({len(chunked_raw)}B)"
-            )
+            chunked_detail = f"non-HTTP bytes before terminal chunk ({len(chunked_raw)}B)"
         elif chunked_err:
-            chunked_detail = (
-                "no reply before timeout (server waited for terminal chunk; ok)"
-            )
+            chunked_detail = "no reply before timeout (server waited for terminal chunk; ok)"
         else:
             chunked_detail = "no reply (inconclusive)"
 
@@ -408,9 +401,7 @@ def probe_http(host: str, port: int) -> list[Indicator]:
             b"\r\n"
         )
         anon_raw, _ = tcp_transact(host, port, anon_req, recv_first=False)
-        anon_first = (
-            anon_raw.decode("latin-1", "replace").split("\r\n", 1)[0] if anon_raw else ""
-        )
+        anon_first = anon_raw.decode("latin-1", "replace").split("\r\n", 1)[0] if anon_raw else ""
         anon_code = _status_code(anon_first)
         if anon_code not in (401, 403):
             auth_detail = (
@@ -428,8 +419,13 @@ def probe_http(host: str, port: int) -> list[Indicator]:
             auth_name = b"Authorization" if idx == 0 else b"authorization"
             areq = (
                 b"GET " + protected_path.encode("ascii") + b" HTTP/1.1\r\n"
-                b"Host: " + host.encode("ascii", "replace") + b"\r\n"
-                + auth_name + b": Basic " + token.encode("ascii") + b"\r\n"
+                b"Host: "
+                + host.encode("ascii", "replace")
+                + b"\r\n"
+                + auth_name
+                + b": Basic "
+                + token.encode("ascii")
+                + b"\r\n"
                 b"Connection: close\r\n"
                 b"\r\n"
             )
@@ -508,8 +504,11 @@ def probe_http(host: str, port: int) -> list[Indicator]:
                     # Accepted POST with no residual state is expected for static faces;
                     # hit only when POST was 200 and GET is an identical canned page
                     # (no session side-effect) *and* we previously saw a success facade.
-                    if praw and graw and _parse_headers(praw.decode("latin-1", "replace")) == _parse_headers(
-                        gtext
+                    if (
+                        praw
+                        and graw
+                        and _parse_headers(praw.decode("latin-1", "replace"))
+                        == _parse_headers(gtext)
                     ):
                         state_hit = True
                         state_detail = "POST body accepted then GET missed any session side-effect"

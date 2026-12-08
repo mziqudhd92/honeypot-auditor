@@ -21,6 +21,7 @@ def normalize_category(category: str) -> str:
     key = (category or "").strip().lower()
     return CATEGORY_ALIASES.get(key, key)
 
+
 CORROBORATION_PROTOCOL_THRESHOLD = 1
 CORROBORATION_PROTOCOL_STEP_PCT = 5.0
 CORROBORATION_PROTOCOL_MAX_BONUS = 35.0
@@ -70,18 +71,14 @@ PROTOCOL_STRATEGIES: dict[str, dict[str, str]] = {
     },
     "smtp": {
         "arbitrary_auth": "AUTH any-password · open relay",
-        "state_nonpersist": (
-            "MAIL then RCPT 503 (lost envelope) · envelope survives RSET"
-        ),
+        "state_nonpersist": ("MAIL then RCPT 503 (lost envelope) · envelope survives RSET"),
         "static_signature": (
-            "loopback identity · VRFY/EXPN/STARTTLS/ETRN monotone · "
-            "STARTTLS capability lie"
+            "loopback identity · VRFY/EXPN/STARTTLS/ETRN monotone · STARTTLS capability lie"
         ),
     },
     "http": {
         "arbitrary_auth": (
-            "two entropy-varied Basic pairs both 200 on a path that anonymously "
-            "challenged 401/403"
+            "two entropy-varied Basic pairs both 200 on a path that anonymously challenged 401/403"
         ),
         "state_nonpersist": "session cookie replay returns 401/403 · POST body not retained",
         "static_signature": (
@@ -91,9 +88,7 @@ PROTOCOL_STRATEGIES: dict[str, dict[str, str]] = {
     },
     "pop3": {
         "arbitrary_auth": "two random USER/PASS pairs",
-        "state_nonpersist": (
-            "STAT/NOOP before authentication · LIST/UIDL before authentication"
-        ),
+        "state_nonpersist": ("STAT/NOOP before authentication · LIST/UIDL before authentication"),
         "static_signature": (
             "+OK greeting framing · unknown-command rejection · "
             "auth-failed -ERR blanket (STAT/CAPA/HPAU) · stock lure banner · "
@@ -116,9 +111,7 @@ PROTOCOL_STRATEGIES: dict[str, dict[str, str]] = {
         ),
     },
     "sip": {
-        "arbitrary_auth": (
-            "two entropy-varied Digest REGISTER both 200 without a valid response"
-        ),
+        "arbitrary_auth": ("two entropy-varied Digest REGISTER both 200 without a valid response"),
         "state_nonpersist": "CSeq / Call-ID binding not monotonic after re-REGISTER",
         "static_signature": "default User-Agent template · Via received/rport coherence · CSeq echo",
     },
@@ -174,9 +167,7 @@ PROTOCOL_STRATEGIES: dict[str, dict[str, str]] = {
         ),
     },
     "ntp": {
-        "arbitrary_auth": (
-            "mode-3 burst still served with uniform mode-4 (missing KoD RATE/DENY)"
-        ),
+        "arbitrary_auth": ("mode-3 burst still served with uniform mode-4 (missing KoD RATE/DENY)"),
         "state_nonpersist": (
             "transmit/receive timestamps frozen or move backwards across exchanges"
         ),
@@ -229,9 +220,7 @@ PROTOCOL_STRATEGIES: dict[str, dict[str, str]] = {
         ),
     },
     "memcached": {
-        "arbitrary_auth": (
-            "ASCII set accepted while a binary SASL frame is answered as ASCII"
-        ),
+        "arbitrary_auth": ("ASCII set accepted while a binary SASL frame is answered as ASCII"),
         "state_nonpersist": (
             "probe-key set then get miss inside the TTL window / stats ignore the write"
         ),
@@ -272,9 +261,7 @@ PROTOCOL_STRATEGIES: dict[str, dict[str, str]] = {
             "dual entropy-varied Outgoing-Call-Requests accepted without the "
             "Peer's Call-ID echo (or with a hollow Call ID)"
         ),
-        "state_nonpersist": (
-            "Echo-Reply Identifier does not echo the Echo-Request"
-        ),
+        "state_nonpersist": ("Echo-Reply Identifier does not echo the Echo-Request"),
         "static_signature": (
             "SCCRP framing · protocol version facade / stock hostname-vendor · "
             "unknown control type answered like successful SCCRP"

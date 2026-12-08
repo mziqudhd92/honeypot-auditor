@@ -344,7 +344,6 @@ def _telnet_cmd_slice(transcript: str, cmd: str) -> str | None:
     return " ".join(chunk.split())[:120]
 
 
-
 def strip_telnet_iac(data: bytes) -> bytes:
     """Drop Telnet IAC option negotiation so banners/prompts are searchable."""
     iac, sb, se = 255, 250, 240

@@ -532,9 +532,7 @@ def compute_tactical_action(
     relevant = [i for i in indicators if not _is_never_applicable_skip(i)]
     attempted = [i for i in relevant if not i.skipped]
     triggered = [i for i in attempted if i.triggered and not i.suppressed]
-    if not attempted or threat_level == "Inconclusive" or threat_level.startswith(
-        "Inconclusive ("
-    ):
+    if not attempted or threat_level == "Inconclusive" or threat_level.startswith("Inconclusive ("):
         denom = max(len(relevant), 1)
         skipped_ratio = sum(1 for i in relevant if i.skipped) / denom
         if skipped_ratio > 0.5 or threat_level == "Inconclusive":

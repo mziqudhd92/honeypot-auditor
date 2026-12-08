@@ -98,9 +98,7 @@ def test_strip_telnet_iac_keeps_printable_banner():
 
 
 @patch.object(telnet, "_telnet_login_and_probe", return_value=(False, CISCO_REJECT, ""))
-@patch.object(
-    telnet, "tcp_roundtrips", return_value=([CISCO_IAC_BANNER, b"[Yes]\r\n"], "")
-)
+@patch.object(telnet, "tcp_roundtrips", return_value=([CISCO_IAC_BANNER, b"[Yes]\r\n"], ""))
 @patch.object(telnet, "tcp_transact", return_value=(CISCO_IAC_BANNER, ""))
 def test_telnet_cisco_lure_without_any_password(mock_tcp, mock_rt, mock_login):
     inds = telnet.probe_telnet("127.0.0.1", 23)
@@ -117,9 +115,7 @@ IAC_COWRIE_PREAMBLE = b"\xff\xfd\x1flogin: "
 
 
 @patch.object(telnet, "_telnet_login_and_probe", return_value=(False, "login: ", ""))
-@patch.object(
-    telnet, "tcp_roundtrips", return_value=([IAC_COWRIE_PREAMBLE, b"[Yes]\r\n"], "")
-)
+@patch.object(telnet, "tcp_roundtrips", return_value=([IAC_COWRIE_PREAMBLE, b"[Yes]\r\n"], ""))
 @patch.object(telnet, "tcp_transact", return_value=(IAC_COWRIE_PREAMBLE, ""))
 def test_telnet_cowrie_preamble(mock_tcp, mock_rt, mock_login):
     inds = telnet.probe_telnet("127.0.0.1", 23)
@@ -136,9 +132,7 @@ IAC_OPTION_SPRAY = bytes.fromhex("fffb03fffb00fffd00fffd1ffffd18fffd27fffd22") +
 @patch.object(
     telnet, "_telnet_login_and_probe", return_value=(False, "Password: Login incorrect\r\n", "")
 )
-@patch.object(
-    telnet, "tcp_roundtrips", return_value=([IAC_OPTION_SPRAY, b"[Yes]\r\n"], "")
-)
+@patch.object(telnet, "tcp_roundtrips", return_value=([IAC_OPTION_SPRAY, b"[Yes]\r\n"], ""))
 @patch.object(telnet, "tcp_transact", return_value=(IAC_OPTION_SPRAY, ""))
 def test_telnet_option_spray_then_username_prompt(mock_tcp, mock_rt, mock_login):
     inds = telnet.probe_telnet("127.0.0.1", 23)

@@ -28,7 +28,10 @@ _MC_IDS = {
     "memcached.noreply_facade",
 }
 
-_FIXED_CREDS = (("probeuser10", "probepass79"), ("hpa_highentropyuser0001", "HighEntropyPassw0rd!!!!!!!!"))
+_FIXED_CREDS = (
+    ("probeuser10", "probepass79"),
+    ("hpa_highentropyuser0001", "HighEntropyPassw0rd!!!!!!!!"),
+)
 
 _CANNED_STATS = (
     b"STAT pid 1\r\n"
@@ -404,18 +407,8 @@ def test_memcached_cas_ok_with_token(mock_pause, mock_creds, mock_hex, mock_tcp)
 
 
 # stats carrying a version that disagrees with the VERSION command above
-_MISMATCH_STATS = (
-    b"STAT pid 4242\r\n"
-    b"STAT uptime 3600\r\n"
-    b"STAT version 1.4.15\r\n"
-    b"END\r\n"
-)
-_MISMATCH_STATS_2 = (
-    b"STAT pid 4242\r\n"
-    b"STAT uptime 3601\r\n"
-    b"STAT version 1.4.15\r\n"
-    b"END\r\n"
-)
+_MISMATCH_STATS = b"STAT pid 4242\r\nSTAT uptime 3600\r\nSTAT version 1.4.15\r\nEND\r\n"
+_MISMATCH_STATS_2 = b"STAT pid 4242\r\nSTAT uptime 3601\r\nSTAT version 1.4.15\r\nEND\r\n"
 _NO_VERSION_STATS = b"STAT pid 4242\r\nSTAT uptime 3600\r\nEND\r\n"
 _NO_VERSION_STATS_2 = b"STAT pid 4242\r\nSTAT uptime 3601\r\nEND\r\n"
 

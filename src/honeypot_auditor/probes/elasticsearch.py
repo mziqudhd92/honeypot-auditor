@@ -210,13 +210,9 @@ def _http_exchange(
         hdrs.setdefault("Content-Type", "application/json")
         hdrs["Content-Length"] = str(len(body))
     request = (
-        f"{method} {path} HTTP/1.1\r\n"
-        + "".join(f"{k}: {v}\r\n" for k, v in hdrs.items())
-        + "\r\n"
+        f"{method} {path} HTTP/1.1\r\n" + "".join(f"{k}: {v}\r\n" for k, v in hdrs.items()) + "\r\n"
     ).encode("ascii", "replace") + body
-    raw, err = tcp_transact(
-        host, port, request, recv_first=False, timeout=settings.timeout_seconds
-    )
+    raw, err = tcp_transact(host, port, request, recv_first=False, timeout=settings.timeout_seconds)
     if err and not raw:
         return 0, {}, b"", closed_reason(err)
     if not raw:
@@ -423,9 +419,7 @@ def _state_metadata_mismatch(
     elif nodes_ok and nodes_doc is not None:
         node_cluster = str(nodes_doc.get("cluster_name") or "").strip()
         if root_cluster and node_cluster and root_cluster != node_cluster:
-            notes.append(
-                f"cluster_name root={root_cluster!r} vs /_nodes={node_cluster!r}"
-            )
+            notes.append(f"cluster_name root={root_cluster!r} vs /_nodes={node_cluster!r}")
         nodes_map = nodes_doc.get("nodes")
         if isinstance(nodes_map, dict):
             for _nid, info in nodes_map.items():
@@ -445,9 +439,7 @@ def _state_metadata_mismatch(
     elif health_ok and health_doc is not None:
         h_cluster = str(health_doc.get("cluster_name") or "").strip()
         if root_cluster and h_cluster and root_cluster != h_cluster:
-            notes.append(
-                f"cluster_name root={root_cluster!r} vs health={h_cluster!r}"
-            )
+            notes.append(f"cluster_name root={root_cluster!r} vs health={h_cluster!r}")
 
     if notes:
         return True, "; ".join(notes)
@@ -471,8 +463,7 @@ def probe_elasticsearch(host: str, port: int) -> list[Indicator]:
     high_user = ""
     if root is not None and root_ok:
         framing_detail = (
-            f"root ok cluster_name={root.get('cluster_name')!r} "
-            f"version={_version_number(root)!r}"
+            f"root ok cluster_name={root.get('cluster_name')!r} version={_version_number(root)!r}"
         )
     else:
         framing_detail = (
@@ -662,9 +653,7 @@ def probe_elasticsearch(host: str, port: int) -> list[Indicator]:
             method_notes.append(f"{verb} / returned an Elasticsearch root document (status=200)")
         else:
             method_notes.append(f"{verb} / status={m_status}")
-    method_detail = (
-        "; ".join(method_notes) if method_notes else "method handling not evaluated"
-    )
+    method_detail = "; ".join(method_notes) if method_notes else "method handling not evaluated"
 
     # --- /_cluster/health must be a health document, not the root ---
     ch_status, _ch_hdrs, ch_body, ch_err = _http_exchange(host, port, "GET", "/_cluster/health")
@@ -768,7 +757,9 @@ def probe_elasticsearch(host: str, port: int) -> list[Indicator]:
                 f"X-Elastic-Product={product!r} (expected 'Elasticsearch')"
             )
         else:
-            product_detail = f"X-Elastic-Product={product!r} matches version {_version_number(root)}"
+            product_detail = (
+                f"X-Elastic-Product={product!r} matches version {_version_number(root)}"
+            )
     else:
         product_skipped = True
         product_detail = (
@@ -790,23 +781,17 @@ def probe_elasticsearch(host: str, port: int) -> list[Indicator]:
         )
     else:
         auth_hit = False
-        auth_detail = (
-            "anonymous GET / already returned the ES root; Basic is not a credential gate"
-        )
+        auth_detail = "anonymous GET / already returned the ES root; Basic is not a credential gate"
 
     # --- state_nonpersist: root vs /_nodes + /_cluster/health after reconnect ---
     pause_s = jittered_reconnect_pause()
     n_status, _n_hdrs, n_body, n_err = _http_exchange(host, port, "GET", "/_nodes")
     n_doc = _as_dict(_parse_json(n_body))
-    h2_status, _h2_hdrs, h2_body, h2_err = _http_exchange(
-        host, port, "GET", "/_cluster/health"
-    )
+    h2_status, _h2_hdrs, h2_body, h2_err = _http_exchange(host, port, "GET", "/_cluster/health")
     h2_doc = _as_dict(_parse_json(h2_body))
     state_skipped = False
     state_err = ""
-    if (n_err and n_status == 0 and not n_body) and (
-        h2_err and h2_status == 0 and not h2_body
-    ):
+    if (n_err and n_status == 0 and not n_body) and (h2_err and h2_status == 0 and not h2_body):
         state_skipped = True
         state_err = n_err or h2_err
         state_hit = False
@@ -819,8 +804,7 @@ def probe_elasticsearch(host: str, port: int) -> list[Indicator]:
     ):
         state_skipped = True
         state_detail = (
-            f"/_nodes and /_cluster/health denied/unavailable "
-            f"(status={n_status}/{h2_status})"
+            f"/_nodes and /_cluster/health denied/unavailable (status={n_status}/{h2_status})"
         )
         state_hit = False
     else:

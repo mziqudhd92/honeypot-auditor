@@ -85,7 +85,6 @@ def _multi_exec_stub() -> tuple[list[bytes], str]:
     return ([_ok(), b"$-1\r\n", _ok(), b":0\r\n"], "")
 
 
-
 def _no_password() -> bytes:
     return b"-ERR AUTH called without any password configured\r\n"
 
@@ -185,7 +184,9 @@ def test_redis_stub_auth_and_signatures(mock_round, mock_tcp, mock_sleep):
 @patch.object(redis_probe.time, "sleep")
 @patch.object(redis_probe, "tcp_transact")
 @patch.object(redis_probe, "tcp_roundtrips")
-@patch.object(redis_probe.secrets, "token_hex", side_effect=["abcd", "mkey", "key1", "ikey1", "tkey1", "x"])
+@patch.object(
+    redis_probe.secrets, "token_hex", side_effect=["abcd", "mkey", "key1", "ikey1", "tkey1", "x"]
+)
 def test_redis_key_vanishes_after_reconnect(mock_hex, mock_round, mock_tcp, mock_sleep):
     mock_round.side_effect = [_multi_ok_exec_array(), _quit_clean()]
     mock_tcp.side_effect = _calls(
@@ -217,7 +218,9 @@ def test_redis_key_vanishes_after_reconnect(mock_hex, mock_round, mock_tcp, mock
 @patch.object(redis_probe.time, "sleep")
 @patch.object(redis_probe, "tcp_transact")
 @patch.object(redis_probe, "tcp_roundtrips")
-@patch.object(redis_probe.secrets, "token_hex", side_effect=["abcd", "mkey", "key1", "ikey1", "tkey1", "x"])
+@patch.object(
+    redis_probe.secrets, "token_hex", side_effect=["abcd", "mkey", "key1", "ikey1", "tkey1", "x"]
+)
 def test_redis_compliant_server_triggers_nothing(mock_hex, mock_round, mock_tcp, mock_sleep):
     mock_round.side_effect = [_multi_ok_exec_array(), _quit_clean()]
     mock_tcp.side_effect = _calls(

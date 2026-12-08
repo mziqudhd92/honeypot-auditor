@@ -190,12 +190,8 @@ def test_imap_preauth_greeting_does_not_score_select_bypass():
     """PREAUTH = already Authenticated; SELECT OK must not fire preauth_state."""
     sessions = [
         ScriptedSocket("* PREAUTH IMAP4rev1 server logged in as user"),
-        ScriptedSocket(
-            "* PREAUTH ready", "* CAPABILITY IMAP4rev1", "A001 OK done"
-        ),
-        ScriptedSocket(
-            "* PREAUTH ready", '* LIST () "/" INBOX', "A001 OK LIST completed"
-        ),
+        ScriptedSocket("* PREAUTH ready", "* CAPABILITY IMAP4rev1", "A001 OK done"),
+        ScriptedSocket("* PREAUTH ready", '* LIST () "/" INBOX', "A001 OK LIST completed"),
         ScriptedSocket("* PREAUTH ready", "A001 BAD Command Error"),  # XZPQ
     ]
     inds = _run_with_sessions(*sessions)

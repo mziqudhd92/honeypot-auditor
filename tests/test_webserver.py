@@ -48,7 +48,7 @@ def test_index_serves_xp_css_page(server):
     assert b'label for="authorized"' in body
     assert b'id="detailmodal"' in body
     assert b'class="xp-taskbar"' in body
-    assert b'Start menu' in body
+    assert b"Start menu" in body
     assert b'aria-label="Minimize"' in body
     assert b'aria-label="Maximize"' in body
 

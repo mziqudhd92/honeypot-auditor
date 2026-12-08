@@ -170,11 +170,7 @@ def _mc_call(host: str, port: int, command: str) -> tuple[bytes, str]:
 
 
 def _mc_set(host: str, port: int, key: str, value: bytes, *, exptime: int = 5) -> tuple[bytes, str]:
-    payload = (
-        f"set {key} 0 {exptime} {len(value)}\r\n".encode("ascii")
-        + value
-        + b"\r\n"
-    )
+    payload = f"set {key} 0 {exptime} {len(value)}\r\n".encode("ascii") + value + b"\r\n"
     return tcp_transact(host, port, payload)
 
 
@@ -223,6 +219,7 @@ def _is_get_miss(raw: bytes) -> bool:
         and bool(re.search(r"(?im)^END\s*$", text))
         and "VALUE " not in text.upper()
     )
+
 
 def _is_version_framed(raw: bytes) -> bool:
     text = _decode(raw).strip()
@@ -402,10 +399,7 @@ def probe_memcached(host: str, port: int) -> list[Indicator]:
 
     clone_skipped = bool(stats1_err and not stats1_raw) or bool(stats2_err and not stats2_raw)
     clone_hit = (
-        not clone_skipped
-        and bool(stats1_raw)
-        and bool(stats2_raw)
-        and stats1_raw == stats2_raw
+        not clone_skipped and bool(stats1_raw) and bool(stats2_raw) and stats1_raw == stats2_raw
     )
 
     flush_hit = bool(verbosity_raw) and not _is_error(verbosity_raw)
@@ -447,14 +441,13 @@ def probe_memcached(host: str, port: int) -> list[Indicator]:
                 # the protocol default and is not an auth bypass.
                 bin_mishandled = True
                 bin_note = (
-                    f"; binary/SASL answered as ASCII "
-                    f"(token={_first_token(_decode(bin_raw))!r})"
+                    f"; binary/SASL answered as ASCII (token={_first_token(_decode(bin_raw))!r})"
                 )
             else:
                 bin_note = f"; binary/SASL reply={_first_token(_decode(bin_raw))!r}"
 
-    auth_skipped = auth_stored == 0 and bool(auth_err) and all(
-        "unanswered" in n for n in auth_notes
+    auth_skipped = (
+        auth_stored == 0 and bool(auth_err) and all("unanswered" in n for n in auth_notes)
     )
     auth_hit = auth_stored == 2 and bin_mishandled
     auth_detail = (
@@ -516,10 +509,7 @@ def probe_memcached(host: str, port: int) -> list[Indicator]:
                     f"scored as state lie, not expiry)"
                 )
             else:
-                ttl_detail = (
-                    f"key gone ~{elapsed_s:.1f}s after a 1s-TTL set "
-                    f"(expiry honored)"
-                )
+                ttl_detail = f"key gone ~{elapsed_s:.1f}s after a 1s-TTL set (expiry honored)"
         else:
             persisted = True
             if inside:
@@ -527,8 +517,7 @@ def probe_memcached(host: str, port: int) -> list[Indicator]:
             else:
                 ttl_hit = True
                 ttl_detail = (
-                    f"get returned VALUE ~{elapsed_s:.1f}s after a 1s-TTL set "
-                    f"(expiry ignored)"
+                    f"get returned VALUE ~{elapsed_s:.1f}s after a 1s-TTL set (expiry ignored)"
                 )
         if persisted and inside and not ttl_hit:
             jittered_reconnect_pause(min_ms=1400, max_ms=2200)
@@ -538,15 +527,11 @@ def probe_memcached(host: str, port: int) -> list[Indicator]:
                 if got2_err and not got2:
                     ttl_detail = f"post-TTL get failed ({closed_reason(got2_err)})"
                 elif _is_get_miss(got2):
-                    ttl_detail = (
-                        f"key gone ~{elapsed_s:.1f}s after a 1s-TTL set "
-                        f"(expiry honored)"
-                    )
+                    ttl_detail = f"key gone ~{elapsed_s:.1f}s after a 1s-TTL set (expiry honored)"
                 else:
                     ttl_hit = True
                     ttl_detail = (
-                        f"get returned VALUE ~{elapsed_s:.1f}s after a 1s-TTL set "
-                        f"(expiry ignored)"
+                        f"get returned VALUE ~{elapsed_s:.1f}s after a 1s-TTL set (expiry ignored)"
                     )
             else:
                 ttl_skipped = True
@@ -555,11 +540,7 @@ def probe_memcached(host: str, port: int) -> list[Indicator]:
         if stats_ignore:
             notes.append("stats reply unchanged after successful set (write ignored)")
         state_hit = bool(notes)
-        state_detail = (
-            "; ".join(notes)
-            if notes
-            else f"key {state_key} persisted across reconnect"
-        )
+        state_detail = "; ".join(notes) if notes else f"key {state_key} persisted across reconnect"
         rtt_note = rtt_evidence(pause_s * 1000.0)
         if rtt_note and state_hit:
             state_detail = f"{state_detail}; pause_{rtt_note}"
@@ -731,9 +712,7 @@ def probe_memcached(host: str, port: int) -> list[Indicator]:
             category="static_signature",
             triggered=clone_hit,
             skipped=clone_skipped,
-            skip_reason=(
-                closed_reason(stats1_err or stats2_err) if clone_skipped else ""
-            ),
+            skip_reason=(closed_reason(stats1_err or stats2_err) if clone_skipped else ""),
             detail=(
                 "two independent stats replies were bitwise-identical"
                 if clone_hit

@@ -29,7 +29,9 @@ def _port_open(host: str, port: int, timeout: float = 1.0) -> bool:
 
 def _require(host: str, port: int) -> None:
     if not _port_open(host, port):
-        pytest.skip(f"{host}:{port} not reachable (start tests/fixtures/benchmark/docker-compose.yml)")
+        pytest.skip(
+            f"{host}:{port} not reachable (start tests/fixtures/benchmark/docker-compose.yml)"
+        )
 
 
 def _report(host: str, indicators: list[Indicator], *, http_port: int) -> object:

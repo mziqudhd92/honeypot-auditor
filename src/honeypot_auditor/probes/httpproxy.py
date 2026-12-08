@@ -55,9 +55,7 @@ def _basic_header(user: str, password: str) -> bytes:
 def _proxy_get(*, auth: bytes = b"") -> bytes:
     return (
         b"GET http://example.invalid/ HTTP/1.1\r\n"
-        b"Host: example.invalid\r\n"
-        + auth
-        + b"Connection: close\r\n"
+        b"Host: example.invalid\r\n" + auth + b"Connection: close\r\n"
         b"\r\n"
     )
 

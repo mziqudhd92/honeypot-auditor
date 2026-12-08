@@ -131,11 +131,7 @@ def _is_ok_completion(line: str, tag: str) -> bool:
 
 def _is_no_or_bad(line: str, tag: str) -> bool:
     parts = (line or "").split(None, 2)
-    return (
-        len(parts) >= 2
-        and parts[0].upper() == tag.upper()
-        and parts[1].upper() in ("NO", "BAD")
-    )
+    return len(parts) >= 2 and parts[0].upper() == tag.upper() and parts[1].upper() in ("NO", "BAD")
 
 
 def _greeting_kind(greeting: str) -> str:
@@ -354,7 +350,7 @@ def probe_imap(host: str, port: int) -> list[Indicator]:
         state_errors: list[str] = []
         # Still sample CAPABILITY / LIST / unknown for Exchange-style auth-failed blankets.
         # LIST OK is expected under PREAUTH and is not scored as preauth_state.
-        for command in ('CAPABILITY', 'LIST "" *', "XZPQ"):
+        for command in ("CAPABILITY", 'LIST "" *', "XZPQ"):
             key = command.split()[0]
             _, completion, error = _single_command(host, port, command)
             if completion:
@@ -420,7 +416,7 @@ def probe_imap(host: str, port: int) -> list[Indicator]:
     state_replies = {}
     state_errors = []
     # CAPABILITY is legal pre-auth; LIST/SELECT should fail until authenticated.
-    for command in ('CAPABILITY', 'LIST "" *', "SELECT INBOX"):
+    for command in ("CAPABILITY", 'LIST "" *', "SELECT INBOX"):
         key = command.split()[0]
         _, completion, error = _single_command(host, port, command)
         if completion:
@@ -471,8 +467,7 @@ def probe_imap(host: str, port: int) -> list[Indicator]:
 
     if state_triggered:
         state_detail = (
-            f"authenticated-state bypass: SELECT returned OK before LOGIN "
-            f"({', '.join(state_hits)})"
+            f"authenticated-state bypass: SELECT returned OK before LOGIN ({', '.join(state_hits)})"
         )
     elif state_hits:
         state_detail = (

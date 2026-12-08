@@ -115,10 +115,7 @@ def render(report: AuditReport, console: Console | None = None, *, verbose: bool
             fidelity = ind.fidelity or "medium"
             # Use Text so protocol tags like [pop3] are not parsed as Rich markup.
             console.print(
-                Text(
-                    f"  • [{ind.protocol or '—'}] ({fidelity}) "
-                    f"{ind.title} — {ind.detail or ''}"
-                )
+                Text(f"  • [{ind.protocol or '—'}] ({fidelity}) {ind.title} — {ind.detail or ''}")
             )
     else:
         console.print(
@@ -139,9 +136,7 @@ def _print_score_formula(console: Console, report: AuditReport) -> None:
     raw = float(breakdown.get("raw_score_pct", 0) or 0)
     final = float(breakdown.get("final_score_pct", report.score) or report.score)
 
-    formula = (
-        f"categories {category_total:.1f}% + bonuses {bonus_total:.1f}% = raw {raw:.1f}%"
-    )
+    formula = f"categories {category_total:.1f}% + bonuses {bonus_total:.1f}% = raw {raw:.1f}%"
     if breakdown.get("cap_applied"):
         formula += " → capped at 100%"
     if breakdown.get("decisive_override"):
@@ -163,9 +158,7 @@ def _print_score_formula(console: Console, report: AuditReport) -> None:
 
     bonuses = breakdown.get("bonuses") or []
     if bonuses:
-        parts = [
-            f"{b.get('id')} +{float(b.get('contribution_pct') or 0):.1f}%" for b in bonuses
-        ]
+        parts = [f"{b.get('id')} +{float(b.get('contribution_pct') or 0):.1f}%" for b in bonuses]
         console.print("[dim]Bonuses[/dim]  " + ", ".join(parts))
 
     scoped = breakdown.get("scoped") or {}
@@ -176,8 +169,7 @@ def _print_score_formula(console: Console, report: AuditReport) -> None:
         console.print(
             "[bold]Scoped formula[/bold]  "
             f"({numer:.1f}% / {denom:.1f}% in-scope) × 100 = "
-            f"[bold]{report.scoped_score:.1f}%[/bold]"
-            + (f"  [{cats}]" if cats else "")
+            f"[bold]{report.scoped_score:.1f}%[/bold]" + (f"  [{cats}]" if cats else "")
         )
         console.print(
             "[dim]Threat level uses max(global, scoped) on single-port (-p) audits.[/dim]"
@@ -233,11 +225,7 @@ def render_subnet_summary(
             str(len(report.triggered())),
         )
     console.print(table)
-    flagged = [
-        r
-        for r in reports
-        if max(r.score, r.scoped_score or 0.0) >= 30.0
-    ]
+    flagged = [r for r in reports if max(r.score, r.scoped_score or 0.0) >= 30.0]
     if flagged:
         console.print(
             f"[bold]{len(flagged)}[/bold] host(s) scored ≥30% (suspected or confirmed honeypot)."

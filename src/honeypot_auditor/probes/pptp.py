@@ -185,8 +185,12 @@ def parse_sccrp(data: bytes) -> dict[str, object] | None:
         return None
     version = struct.unpack_from("!H", data, 12)[0]
     result, error = struct.unpack_from("!BB", data, 14)
-    hostname = data[28:92].split(b"\x00", 1)[0].decode("latin-1", "replace") if len(data) >= 92 else ""
-    vendor = data[92:156].split(b"\x00", 1)[0].decode("latin-1", "replace") if len(data) >= 156 else ""
+    hostname = (
+        data[28:92].split(b"\x00", 1)[0].decode("latin-1", "replace") if len(data) >= 92 else ""
+    )
+    vendor = (
+        data[92:156].split(b"\x00", 1)[0].decode("latin-1", "replace") if len(data) >= 156 else ""
+    )
     return {
         **hdr,
         "version": version,

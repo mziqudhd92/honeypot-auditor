@@ -30,9 +30,10 @@ def test_httpproxy_squid_lure(mock_tcp):
         inds = httpproxy.probe_httpproxy("127.0.0.1", 3128)
     by_id = {i.id: i for i in inds}
     assert by_id["httpproxy.signature"].triggered
-    assert "squid" in by_id["httpproxy.signature"].detail.lower() or "via" in by_id[
-        "httpproxy.signature"
-    ].detail.lower()
+    assert (
+        "squid" in by_id["httpproxy.signature"].detail.lower()
+        or "via" in by_id["httpproxy.signature"].detail.lower()
+    )
 
 
 @patch.object(httpproxy, "tcp_transact")

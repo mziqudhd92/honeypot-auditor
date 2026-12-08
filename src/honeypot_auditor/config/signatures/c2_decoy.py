@@ -54,7 +54,11 @@ def match_c2_stock_404_plain(status: int, content_type: str, body: bytes | str) 
     # Stock CS faces are text/plain (or omit Content-Type on an empty body).
     if ctype and "text/plain" not in ctype:
         return None
-    raw = body if isinstance(body, (bytes, bytearray)) else str(body or "").encode("latin-1", "replace")
+    raw = (
+        body
+        if isinstance(body, (bytes, bytearray))
+        else str(body or "").encode("latin-1", "replace")
+    )
     if len(raw) > 64:
         return None
     text = raw.decode("latin-1", "replace")
@@ -65,7 +69,9 @@ def match_c2_stock_404_plain(status: int, content_type: str, body: bytes | str) 
 
 def match_c2_static_ui_clone(body: bytes | str) -> str | None:
     """Static Mythic/CS/Sliver HTML UI markers (without asserting live backend)."""
-    raw = body if isinstance(body, (bytes, bytearray)) else str(body or "").encode("utf-8", "replace")
+    raw = (
+        body if isinstance(body, (bytes, bytearray)) else str(body or "").encode("utf-8", "replace")
+    )
     low = raw[:8192].decode("utf-8", "replace").lower()
     if not low.strip():
         return None

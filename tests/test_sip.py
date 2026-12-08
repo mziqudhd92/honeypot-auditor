@@ -19,17 +19,12 @@ _OPTS_OK = (
 
 _CHALLENGE = (
     b"SIP/2.0 401 Unauthorized\r\n"
-    b"WWW-Authenticate: Digest realm=\"asterisk\", nonce=\"frozen-nonce-1\"\r\n"
+    b'WWW-Authenticate: Digest realm="asterisk", nonce="frozen-nonce-1"\r\n'
     b"Content-Length: 0\r\n"
     b"\r\n"
 )
 
-_REG_200 = (
-    b"SIP/2.0 200 OK\r\n"
-    b"Contact: <sip:user@0.0.0.0:5060>\r\n"
-    b"Content-Length: 0\r\n"
-    b"\r\n"
-)
+_REG_200 = b"SIP/2.0 200 OK\r\nContact: <sip:user@0.0.0.0:5060>\r\nContent-Length: 0\r\n\r\n"
 
 
 @patch.object(sip, "udp_transact")

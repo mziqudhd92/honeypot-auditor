@@ -74,7 +74,6 @@ def save_report(
             "INSERT INTO audits (created_at, target, resolved_ip, score, threat_level,"
             " confidence, triggered_count, deep, report_json)"
             " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",  # lastrowid is int on insert
-
             (
                 created,
                 str(report.target),

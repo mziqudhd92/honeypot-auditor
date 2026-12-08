@@ -162,9 +162,7 @@ def match_redis_arity_facade(reply: str) -> str | None:
     return None
 
 
-def match_redis_dbsize_incoherent(
-    set_ok: bool, before: str, after: str
-) -> str | None:
+def match_redis_dbsize_incoherent(set_ok: bool, before: str, after: str) -> str | None:
     """Successful SET should increase DBSIZE; stubs often stay at 0 or return +OK."""
     if not set_ok:
         return None

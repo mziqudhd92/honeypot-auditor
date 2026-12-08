@@ -112,9 +112,7 @@ def _scripted_from_callable(fn, *, drop_invalid_vn: bool = True):
             if isinstance(data, tuple):
                 raw, err = data
                 if err:
-                    return UdpExchange(
-                        data=b"", peer_host="", peer_port=0, rtt_ms=0.0, error=err
-                    )
+                    return UdpExchange(data=b"", peer_host="", peer_port=0, rtt_ms=0.0, error=err)
                 data = raw
             return UdpExchange(
                 data=data,
@@ -590,7 +588,10 @@ def test_ntp_registry_and_strategies():
     assert "ntp" in PROTOCOL_STRATEGIES
     row = PROTOCOL_STRATEGIES["ntp"]
     assert "KoD" in row["arbitrary_auth"] or "mode-3" in row["arbitrary_auth"]
-    assert "monotonic" in row["state_nonpersist"].lower() or "timestamp" in row["state_nonpersist"].lower()
+    assert (
+        "monotonic" in row["state_nonpersist"].lower()
+        or "timestamp" in row["state_nonpersist"].lower()
+    )
     assert "static_signature" in row and row["static_signature"]
     assert ntp.UDP_ENGINE.name == "ntp"
     assert ntp.UDP_ENGINE.probe is ntp.probe_ntp

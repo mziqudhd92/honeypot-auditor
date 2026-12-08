@@ -58,7 +58,9 @@ def test_discover_udp_engines_skips_underscore_modules():
 
     with (
         patch("honeypot_auditor.probes.udp._engine.pkgutil.iter_modules", return_value=infos),
-        patch("honeypot_auditor.probes.udp._engine.importlib.import_module", side_effect=fake_import),
+        patch(
+            "honeypot_auditor.probes.udp._engine.importlib.import_module", side_effect=fake_import
+        ),
     ):
         engines = discover_udp_engines()
 

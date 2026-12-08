@@ -86,6 +86,7 @@ def _implicit_tls_prebanner(host: str, port: int, timeout: float) -> tuple[str, 
     except OSError as exc:
         return "", closed_reason(str(exc))
 
+
 _MAX_RESPONSE_BYTES = 512
 _RECV_CHUNK = 256
 

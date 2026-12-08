@@ -61,7 +61,9 @@ def match_ftp_feat_lie(feat_resp: str, follow_resp: str, *, advertised: str) -> 
         return None
     low = follow.lower()
     code = follow.strip().split(None, 1)[0] if follow.strip() else ""
-    if code.startswith("5") and ("unknown" in low or "unrecognized" in low or "not understood" in low):
+    if code.startswith("5") and (
+        "unknown" in low or "unrecognized" in low or "not understood" in low
+    ):
         return f"FEAT advertises {advertised} but follow-up is {code} unknown"
     return None
 
