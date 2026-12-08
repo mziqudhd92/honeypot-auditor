@@ -10,13 +10,37 @@ the tell is *any* answer where the RFC mandates silence.
 Syslog activates **one** basic scoring strategy
 (`PROTOCOL_STRATEGIES["syslog"]`):
 
-| Strategy | Axis |
-|----------|------|
-| **static_signature** | Reply on the ack-less UDP channel (RFC 5426 violation) |
-| **static_signature** | Reply/echo on the TCP framing channel (RFC 6587 violation) |
+| Strategy | Why it applies to Syslog |
+|----------|--------------------------|
+| **static_signature** | Any reply on the ack-less UDP channel (RFC 5426) or TCP framing channel (RFC 6587). Indicators: `syslog.unexpected_reply`, `syslog.tcp_reply`. |
 
 `arbitrary_auth` and `state_nonpersist` are empty for Syslog (no auth / no
 session state on the fire-and-forget channel).
+
+## Non-destructive policy
+
+| Allowed | Never done |
+|---------|------------|
+| One RFC 3164 + one RFC 5424 UDP line | Log floods / injection campaigns |
+| One RFC 6587 newline-framed TCP line | Reading or modifying remote log stores |
+
+## Ports
+
+| Port | Mode |
+|------|------|
+| 514/udp | Production syslog (RFC 5426) |
+| 514/tcp | Production syslog over TCP (RFC 6587) |
+| 10514/udp · 10514/tcp | Lab (`docker-research` / `both`) |
+
+## Probe flow
+
+```text
+UDP RFC 3164 line ──► unexpected_reply if any datagram returns
+UDP RFC 5424 line ──► same
+TCP RFC 6587 frame ──► tcp_reply if any bytes return
+        │
+        └─ safe-mode ──► TCP half skipped; UDP still probed
+```
 
 ## Indicators
 
@@ -29,33 +53,17 @@ A silent open port is honest syslog and does not score. A syslog honeypot that
 "acknowledges" messages (deception frameworks that want to look interactive)
 violates the RFC and scores.
 
-## Non-destructive policy
-
-Two single-line synthetic messages per transport (one RFC 3164, one RFC 5424,
-one RFC 6587 TCP frame). No floods, no log injection patterns.
-
-## Ports
-
-| Port | Mode |
-|------|------|
-| 514/udp | Production syslog (RFC 5426) |
-| 514/tcp | Production syslog over TCP (RFC 6587) |
-| 10514/udp · 10514/tcp | Lab |
-
-## Probe flow
-
-```text
-UDP RFC 3164 line ──► unexpected_reply if any datagram returns
-UDP RFC 5424 line ──► same
-TCP RFC 6587 frame ──► tcp_reply if any bytes return
-        │
-        └─ safe-mode ──► TCP half skipped; UDP still probed
-```
-
 ## Safe mode
 
 `--safe-mode`: TCP framing probe is skipped; UDP silence checks still run
 (fire-and-forget datagrams are non-destructive).
+
+## FP notes
+
+- **Silent UDP/TCP** — honest collectors consume without reply; clean.
+- **Filtered / closed 514** — suite skip / TCP skipped, not a honeypot hit.
+- **Protocol selection** — dispatch is **port-based** (`514` / `10514` →
+  `syslog`). Detection is RFC silence only — no product signatures.
 
 ## Spec references
 
@@ -65,6 +73,11 @@ TCP RFC 6587 frame ──► tcp_reply if any bytes return
 - [RFC 6587 — Transmission of Syslog Messages over TCP](https://www.rfc-editor.org/rfc/rfc6587.html)
 - IANA: 514/udp · 514/tcp syslog
 
+## Scoring
+
+`PROTOCOL_STRATEGIES["syslog"]` activates **static_signature** only. See
+[`SCORING.md`](../../SCORING.md).
+
 ## Code map (for auditors)
 
 | Piece | Path |
@@ -72,6 +85,7 @@ TCP RFC 6587 frame ──► tcp_reply if any bytes return
 | Probe engine | [`src/honeypot_auditor/probes/udp/syslog.py`](../../../src/honeypot_auditor/probes/udp/syslog.py) |
 | Tests | [`tests/test_syslog.py`](../../../tests/test_syslog.py) |
 | Strategy axes | `PROTOCOL_STRATEGIES["syslog"]` in [`config/scoring.py`](../../../src/honeypot_auditor/config/scoring.py) |
+| Ports | `config/ports.py` (IANA 514 · lab 10514) |
 | Transport | UDP + TCP |
 
 Review order: axes catalog → probe indicators → tests.

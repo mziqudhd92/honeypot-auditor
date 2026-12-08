@@ -37,7 +37,7 @@ trap faces 162/1162 dispatch inside that engine (RFC 3430).
 | NTP | [strategies/ntp](../strategies/ntp/) | all three |
 | TFTP | [strategies/tftp](../strategies/tftp/) | state + static |
 | SSDP | [strategies/ssdp](../strategies/ssdp/) | static only |
-| SNMP | [strategies/snmp](../strategies/snmp/) | auth + static (UDP + TCP RFC 3430; trap 162) |
+| SNMP | [strategies/snmp](../strategies/snmp/) | auth + static (UDP + TCP RFC 3430; trap 162/1162) |
 | DHCP | [strategies/dhcp](../strategies/dhcp/) | state + static |
 | NetBIOS | [strategies/netbios](../strategies/netbios/) | all three (UDP NBNS + TCP) |
 | Syslog | [strategies/syslog](../strategies/syslog/) | static only (UDP + TCP) |

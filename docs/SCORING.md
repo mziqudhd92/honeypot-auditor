@@ -162,7 +162,7 @@ See [`strategies/nfs/`](strategies/nfs/).
 |----|----------|-------|
 | `nfs.program_facade` | arbitrary_auth | Dual non-NFS programs (portmap + mountd) both SUCCESS (gated) |
 | `nfs.xid_freeze` | state_nonpersist | Identical RPC bodies across XIDs, or XID not echoed |
-| `nfs.framing` / `nfs.version_facade` / `nfs.silent_accept` / `nfs.stock_payload` | static_signature | RPC framing · illegal vers SUCCESS · silent accept · lure |
+| `nfs.framing` / `nfs.version_facade` / `nfs.silent_accept` / `nfs.stock_payload` | static_signature | RPC framing (incl. incomplete RM) · illegal vers SUCCESS · silent accept · lure (gated when hit) |
 
 Full strategy narrative and safe-mode: [`strategies/nfs/`](strategies/nfs/).
 

@@ -55,9 +55,9 @@ NULL (prog=100003 vers=4) ──► framing / silent_accept / stock
 | `nfs.framing` | static_signature | high | no | Reply is not a record-marked RPC REPLY. |
 | `nfs.version_facade` | static_signature | high when hit | no | NULL with NFS `vers=99` returns `SUCCESS` (expect `PROG_MISMATCH`). |
 | `nfs.program_facade` | arbitrary_auth | medium | **yes** (gated) | portmap + mountd NULL both `SUCCESS` on 2049. |
-| `nfs.xid_freeze` | state_nonpersist | high when hit | no | Identical RPC bodies across XIDs, or XID not echoed. |
+| `nfs.xid_freeze` | state_nonpersist | high when hit | no | Identical complete RPC bodies across XIDs, or reply XID ≠ request (including baseline non-echo). |
 | `nfs.silent_accept` | static_signature | high | no | TCP accept; NULL sent; no bytes before timeout. |
-| `nfs.stock_payload` | static_signature | medium | **yes** | Reply bytes match stock lure tokens. |
+| `nfs.stock_payload` | static_signature | medium | **yes** when hit | Reply bytes match stock lure tokens (corroboration flag only when triggered). |
 
 ## Safe mode
 
@@ -67,9 +67,13 @@ NULL (prog=100003 vers=4) ──► framing / silent_accept / stock
 
 - **Real NFSv4** — NULL SUCCESS with `vers=4` is clean; `PROG_UNAVAIL` /
   `PROG_MISMATCH` for wrong program/version is clean.
+- **Incomplete record marks** — truncated RM fragments are framing faults (never
+  parsed as a successful REPLY).
 - **Filtered / closed 2049** — suite skip, not a honeypot hit.
 - **NFSv3-only hosts** — may answer `PROG_MISMATCH` for vers=4; that alone does
   not score (baseline framing still ok if it is a valid RPC REPLY).
+- **Protocol selection** — dispatch is **port-based** (`2049` / `12049` → `nfs`).
+  No product/banner signatures select the engine.
 
 ## Spec references
 
@@ -79,7 +83,9 @@ NULL (prog=100003 vers=4) ──► framing / silent_accept / stock
 
 ## Scoring
 
-See [`SCORING.md`](../../SCORING.md).
+`PROTOCOL_STRATEGIES["nfs"]` activates all three axes. `nfs.program_facade` and
+`nfs.stock_payload` (when hit) are corroboration-gated. Prefer RPC façade
+semantics over lure text alone. See [`SCORING.md`](../../SCORING.md).
 
 ## Code map (for auditors)
 
@@ -88,6 +94,7 @@ See [`SCORING.md`](../../SCORING.md).
 | Probe engine | [`src/honeypot_auditor/probes/nfs.py`](../../../src/honeypot_auditor/probes/nfs.py) |
 | Tests | [`tests/test_nfs.py`](../../../tests/test_nfs.py) |
 | Strategy axes | `PROTOCOL_STRATEGIES["nfs"]` in [`config/scoring.py`](../../../src/honeypot_auditor/config/scoring.py) |
+| Ports | `config/ports.py` (IANA 2049 · lab 12049) |
 | Transport | TCP only (RFC 5531 record marking) |
 
 Review order: axes catalog → probe indicators → tests.

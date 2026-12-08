@@ -76,5 +76,5 @@ honeypot-auditor --target 203.0.113.10 --confirm-authorized \
 ## Related
 
 - Port matrix: [README · Supported protocols](../README.md#--supported-protocols--ports--)
-- Strategy guides: [strategies/](strategies/) · [NFS v4+](strategies/nfs/) · [SNMP](strategies/snmp/) · [BGP](strategies/bgp/)
+- Strategy guides: [strategies/](strategies/) · [NFS v4+](strategies/nfs/) · [SNMP](strategies/snmp/) · [BGP](strategies/bgp/) · [Syslog](strategies/syslog/)
 - Scoring: [SCORING.md](SCORING.md)

@@ -18,7 +18,8 @@ Each protocol has its own directory (`docs/strategies/ssh/`,
 
 - Strategies + indicators tables
 - Non-destructive policy / ports
-- **Code map** → probe module, signature matchers, tests, `PROTOCOL_STRATEGIES` key
+- **Code map** → probe module, ports, tests, `PROTOCOL_STRATEGIES` key
+  (stock lure tokens are façade tells only — engines are selected by port)
 
 That tree is the canonical place to audit and review strategies by protocol.
 

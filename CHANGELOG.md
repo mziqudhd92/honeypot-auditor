@@ -6,6 +6,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-08
+
+Protocol + docs minor: BGP, NFS v4+, SNMP-over-TCP / trap faces, Syslog polish,
+and production wiring for the new engines (**37** / **97** / **300**).
+
 ### Added
 
 - **NFS (v4+)** on TCP/2049 (lab 12049): ONC RPC NULL façades — record-marking
@@ -25,6 +30,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Changed
 
+- Docs polish for BGP / NFS / SNMP / Syslog: strategy guides aligned to the
+  SOCKS template (ports · FP notes · scoring · port-based dispatch),
+  CLI/tcp/udp/agents hub links, and review checklist wording.
 - Docs hub sync for NFS v4+: inventory **37** / **97** / **300** across Pages,
   scoring, agents/llms briefs, CLI, strategy guides, and `docs/sitemap.xml`.
 - Docs hub sync for SNMP-over-TCP: inventory **36** / **94** / **294** across
@@ -39,13 +47,18 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ### Fixed
 
+- Harden NFS RPC parse and XID freeze scoring: reject incomplete record marks,
+  score baseline XID non-echo, reuse `_tcp_null` parses for program façade, gate
+  stock corroboration only when hit.
+- Wire BGP/NFS/Syslog/SNMP trap into production presets and history families:
+  include lab SNMP `1162` on `docker-research`; map new faces in `PORT_FAMILY`
+  for sudden_buffet; lock engine scheduling with tests.
 - Isolate audit settings across overlapping SDK and CLI runs. Retain worker
   capacity until a timed-out probe actually exits.
 - Require explicit JSON booleans in the web audit API and preserve permissions
   on existing database directories.
 - Use the action's pinned source for installation, fail golden CI when a fixture
   is unavailable, and align contributor lint and coverage commands with CI.
-
 - Bump transitive `dnspython` (≥2.9.2), `filelock` (≥4.3.0),
   `opentelemetry-api` (≥1.45.2), and `wcmatch` (≥11.2) so `pip-audit` /
   the security workflow stay green.

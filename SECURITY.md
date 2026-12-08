@@ -4,10 +4,11 @@
 
 | Version | Supported |
 |---------|-----------|
-| 1.1.x   | Yes       |
+| 1.3.x   | Yes       |
+| 1.2.x   | Yes       |
+| 1.1.x   | Security fixes only |
 | 1.0.x   | Security fixes only |
-| 0.9.x   | Security fixes only |
-| ≤ 0.8.x | No        |
+| ≤ 0.9.x | No        |
 
 ## Reporting a vulnerability
 

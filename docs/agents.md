@@ -11,7 +11,7 @@ Prefer this file + `llms.txt` + `llms-full.txt` over scraping marketing HTML.
 - Site: https://mziqudhd92.github.io/honeypot-auditor/
 - Repo: https://github.com/mziqudhd92/honeypot-auditor
 - PyPI: https://pypi.org/project/honeypot-auditor/
-- Version: **1.2.0**
+- Version: **1.3.0**
 - Contact: security@helloaeterna.com
 
 ## Hard rules for agents
@@ -98,7 +98,7 @@ Basic **strategies** (same three on every protocol): arbitrary auth, state non-p
 ```
 src/honeypot_auditor/   CLI, analyzer, banner (figlet header)
   probes/               one module per protocol (ssh.py, telnet.py, ftp.py, docker.py, …)
-    udp/                UDP engines via discovery (dns.py, ntp.py, tftp.py, ssdp.py)
+    udp/                UDP engines via discovery (dns/ntp/tftp/ssdp/dhcp/netbios/syslog)
     common.py           shared skip/cred helpers
     shell_cti.py        Cowrie/Kippo transcript tells
     recon.py            Shodan + Nmap
@@ -122,7 +122,7 @@ docs/                   GitHub Pages site + llms/agents briefs
 
 Animated GIFs (authorized lab captures):
 
-- https://mziqudhd92.github.io/honeypot-auditor/tutorials/dd-honeypot-lab-demo/honeypot-auditor-dd-honeypot-demo.gif (v1.2.0 · dd-honeypot / DataTrap)
+- https://mziqudhd92.github.io/honeypot-auditor/tutorials/dd-honeypot-lab-demo/honeypot-auditor-dd-honeypot-demo.gif (v1.3.0 · dd-honeypot / DataTrap)
 - https://mziqudhd92.github.io/honeypot-auditor/demo/honeypot-auditor-lab-tour-v1.0.0.gif
 - https://mziqudhd92.github.io/honeypot-auditor/demo/honeypot-auditor-cowrie-demo.gif
 - https://mziqudhd92.github.io/honeypot-auditor/demo/honeypot-auditor-dionaea-demo.gif

@@ -43,13 +43,16 @@ Detection philosophy:
 
 ## Ports
 
-| Port | Mode |
-|------|------|
-| 161 | Production SNMP agent (UDP + TCP) |
-| 1161 | Lab SNMP agent (UDP + TCP) |
-| 10161 | Alternate lab SNMP agent (UDP + TCP) |
-| 162 | SNMP trap / notification receiver (UDP + TCP) |
-| 1162 | Lab trap / notification receiver (UDP + TCP) |
+| Port | Mode | Preset notes |
+|------|------|--------------|
+| 161 | Production SNMP agent (UDP + TCP) | `iana` / `both` |
+| 1161 | Lab SNMP agent (UDP + TCP) | `docker-research` / `both` |
+| 10161 | Alternate lab SNMP agent (UDP + TCP) | `-p` / extras only |
+| 162 | SNMP trap / notification receiver (UDP + TCP) | `iana` / `both` |
+| 1162 | Lab trap / notification receiver (UDP + TCP) | `docker-research` / `both` |
+
+Dispatch is **port-based**: 161/1161/10161 run the agent suite (UDP + TCP);
+162/1162 run the trap suite. No product/banner signatures select the engine.
 
 ## Probe flow
 
@@ -134,9 +137,10 @@ TCP, and trap-port tells typically `high` when triggered. See [`SCORING.md`](../
 | Piece | Path |
 |-------|------|
 | Probe engine | [`src/honeypot_auditor/probes/snmp.py`](../../../src/honeypot_auditor/probes/snmp.py) |
-| Signature matchers | _(inline in probe / shared corpora)_ |
+| Stock lure tokens | Inline in the probe (`sysDescr` façade only — not protocol selection) |
 | Tests | [`tests/test_snmp.py`](../../../tests/test_snmp.py) |
 | Strategy axes | `PROTOCOL_STRATEGIES["snmp"]` in [`config/scoring.py`](../../../src/honeypot_auditor/config/scoring.py) |
+| Ports | `config/ports.py` (161/162 · lab 1161/1162 · alt 10161) |
 | Transport | UDP + TCP (RFC 3430 BER stream; no 4-byte length prefix) |
 
-Review order: axes catalog → probe indicators → signature matchers → tests.
+Review order: axes catalog → probe indicators → tests.

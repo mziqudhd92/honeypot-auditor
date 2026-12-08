@@ -73,11 +73,20 @@ OPEN (AS 64512, BGP-ID 192.0.2.1) ──► framing / silent_accept / version_fa
 - **Real open BGP speakers** — dual OPEN acceptance is gated and needs an
   independent deception tell before Confirmed.
 - **Filtered / closed 179** — suite skip, not a honeypot hit.
+- **Protocol selection** — engine dispatch is **port-based** (`179` / `1179` →
+  `bgp`). Stock lure tokens score façades after speakership; they are not used
+  to guess the protocol.
 
 ## Spec references
 
 - [RFC 4271 — A Border Gateway Protocol 4 (BGP-4)](https://www.rfc-editor.org/rfc/rfc4271.html)
 - IANA: 179/tcp bgp
+
+## Scoring
+
+`PROTOCOL_STRATEGIES["bgp"]` activates all three axes. `bgp.open_facade` is
+corroboration-gated. Prefer OPEN / NOTIFICATION semantics over lure text alone.
+See [`SCORING.md`](../../SCORING.md).
 
 ## Code map (for auditors)
 
@@ -86,6 +95,7 @@ OPEN (AS 64512, BGP-ID 192.0.2.1) ──► framing / silent_accept / version_fa
 | Probe engine | [`src/honeypot_auditor/probes/bgp.py`](../../../src/honeypot_auditor/probes/bgp.py) |
 | Tests | [`tests/test_bgp.py`](../../../tests/test_bgp.py) |
 | Strategy axes | `PROTOCOL_STRATEGIES["bgp"]` in [`config/scoring.py`](../../../src/honeypot_auditor/config/scoring.py) |
+| Ports | `config/ports.py` (IANA 179 · lab 1179) |
 | Transport | TCP |
 
 Review order: axes catalog → probe indicators → tests.

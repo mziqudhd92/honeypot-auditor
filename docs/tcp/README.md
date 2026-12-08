@@ -13,7 +13,7 @@ src/honeypot_auditor/probes/
   ssh.py telnet.py ftp.py smtp.py http.py pop3.py imap.py smb.py …
   httpproxy.py mysql.py postgres.py git.py rdp.py mssql.py mongodb.py …
   redis.py mqtt.py elasticsearch.py docker.py ipp.py memcached.py kubernetes.py
-  socks.py pptp.py modbus.py
+  socks.py pptp.py modbus.py bgp.py nfs.py snmp.py
   sip.py                 # UDP first, TCP fallback
   (udp/)                 # DNS / NTP / SSDP / TFTP / DHCP / NetBIOS / Syslog — see docs/udp/
 

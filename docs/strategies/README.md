@@ -71,7 +71,7 @@ path may also emit `tls.c2_panel_or_decoy` — see [`DEEP.md`](../DEEP.md).
 
 1. Open `docs/strategies/<protocol>/` — strategies table + indicators.
 2. Open the probe module from the code map — confirm each indicator id fires as documented.
-3. Open signature matchers (when listed) — FP gates and lure strings.
+3. Confirm **port-based** dispatch (`config/ports.py`) — product/banner strings must not select the engine. Stock lure tokens (when listed) are façade tells only.
 4. Open tests — conformant-clean + tell-positive cases.
 5. Confirm `PROTOCOL_STRATEGIES["<protocol>"]` axis blurbs match the guide.
 
