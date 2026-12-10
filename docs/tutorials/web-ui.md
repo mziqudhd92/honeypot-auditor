@@ -25,7 +25,7 @@ The web server ships inside the normal package — nothing extra to install:
 python3 -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\Activate.ps1
 pip install "honeypot-auditor[full]"
 
-honeypot-auditor --version   # 1.0.5 or newer (the UI shipped in 1.0.4)
+honeypot-auditor --version   # check which release is installed
 ```
 
 From a git checkout instead? `pip install -e ".[full]"` gives you the same
@@ -61,13 +61,13 @@ The main window has three panels:
 
 Fill in the form and press **Run audit**:
 
-1. **Target** — an IP, hostname, or `/24` CIDR. Start with `127.0.0.1` to audit
-   your own machine.
+1. **Target** — enter one IP address or hostname. Start with `127.0.0.1` for
+   your own machine. Use the CLI for a subnet.
 2. **Preset** — `both` (IANA + lab ports, the default), `iana`, or
    `docker-research`.
 3. **Ports** — optional comma-separated list (`22,8081`). When set, only these
-   TCP ports are probed instead of the preset.
-4. **Timeout** — seconds per socket probe (1–30, default 3).
+   port numbers are used. The protocol determines the transport (TCP, UDP, or both).
+4. **Timeout** — seconds per socket probe (0.5–30, default 3).
 5. **Deep probes** — enables the six extra detection axes (shell semantics, OS
    coherence, FSM fuzz, …). More intrusive: only on targets you are cleared to
    test.
@@ -76,8 +76,23 @@ Fill in the form and press **Run audit**:
    CLI's `--confirm-authorized`.
 
 While probing, the status line shows *Probing…* and the **Run audit** button is
-disabled (audits are serialized — one at a time — because the engine's probe
-settings are process-global).
+disabled. A second submission returns HTTP 429 while the first is running. You can
+still open history and download a report during that audit.
+
+### Look up a protocol
+
+Expand **Supported protocols and preset ports** under **Ports**. Each row shows
+the IANA and Docker research ports from the installed engine. The default
+`both` preset uses their union. The table remains available offline.
+
+| Protocol | Transport | IANA | Docker research |
+|---|---|---|---|
+| BGP | TCP | 179 | 1179 |
+| NFSv4+ | TCP | 2049 | 12049 |
+| SNMP agent and notifications | UDP and TCP | 161, 162 | 1161, 1162 |
+| Syslog | UDP and TCP | 514 | 10514 |
+
+[Full protocol reference and online UI guide](https://mziqudhd92.github.io/honeypot-auditor/#web-ui)
 
 ## 4. Read the results
 
@@ -132,8 +147,37 @@ The UI works offline using bundled assets. XP.css 0.2.6 is MIT-licensed, and its
 fonts carry their own terms. [Stylesheet license](https://github.com/mziqudhd92/honeypot-auditor/blob/main/src/honeypot_auditor/data/xp/LICENSE-XP.css.txt) ·
 [Font notices](https://github.com/mziqudhd92/honeypot-auditor/blob/main/src/honeypot_auditor/data/xp/FONT-NOTICES.md)
 
-Clients calling `POST /api/audit` must send JSON booleans for `deep` and
-`confirm_authorized`. Both default to `false` when omitted.
+### Local API clients
+
+The browser handles the session token automatically. For a local script, read
+`token` from `GET /api/session` and send it in the `X-Audit-Token` header on
+`POST /api/audit`. The token changes whenever the server restarts. Any local
+process that can reach the listener can request it. Browser Origin and Referer
+headers, when present, must match the page’s HTTP scheme, hostname and port.
+
+This example uses only the Python standard library and audits one loopback port.
+
+```python
+import json
+from urllib.request import Request, urlopen
+
+base = "http://127.0.0.1:8337"
+with urlopen(base + "/api/session") as session:
+    token = json.load(session)["token"]
+request = Request(
+    base + "/api/audit",
+    data=json.dumps({"target": "127.0.0.1", "ports": "9"}).encode(),
+    headers={"Content-Type": "application/json", "X-Audit-Token": token},
+)
+with urlopen(request) as result:
+    print(json.load(result)["audit_id"])
+```
+
+Send JSON booleans for `deep` and `confirm_authorized`. Both default to
+`false`. HTTP 403 indicates a token, origin, or target authorization failure.
+A request body larger than 64 KiB returns 413. An occupied audit slot returns
+429. The local server accepts up to 16 connection handlers and returns 503
+at capacity. Retry after the active work finishes.
 
 ## Troubleshooting
 

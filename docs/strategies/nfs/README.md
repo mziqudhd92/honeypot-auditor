@@ -67,8 +67,8 @@ NULL (prog=100003 vers=4) ──► framing / silent_accept / stock
 
 - **Real NFSv4** — NULL SUCCESS with `vers=4` is clean; `PROG_UNAVAIL` /
   `PROG_MISMATCH` for wrong program/version is clean.
-- **Incomplete record marks** — truncated RM fragments are framing faults (never
-  parsed as a successful REPLY).
+- **RPC record boundaries** — complete fragments are reassembled within the reader limits. A truncated record makes the baseline inconclusive.
+- **Transaction matching** — version and program checks require the reply XID to match the corresponding request. The XID finding records a mismatched reply separately.
 - **Filtered / closed 2049** — suite skip, not a honeypot hit.
 - **NFSv3-only hosts** — may answer `PROG_MISMATCH` for vers=4; that alone does
   not score (baseline framing still ok if it is a valid RPC REPLY).

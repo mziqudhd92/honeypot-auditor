@@ -13,7 +13,7 @@ Subnet scans: `stix` merges all hosts into one bundle; `misp` writes `{ "respons
 Also available from the interactive wizard export step and the Python SDK
 (`Auditor(..., output_format="stix"|"misp", shodan_history=True)`).
 
-Reports are written owner-only (`0600`) because they may contain target evidence.
+Reports may contain target evidence. File exports write a temporary file in the destination directory (mode `0600` on POSIX) and atomically replace the destination after a successful write. If writing fails, the previous report stays readable. Exporting to a symlink replaces the link and preserves its target.
 
 Shared builder: `honeypot_auditor.reporters.cti_context.build_cti_context`.
 

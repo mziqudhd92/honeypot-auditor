@@ -94,9 +94,7 @@ def test_engine_schedules_today_protocol_faces():
     from honeypot_auditor.config import probe_port_map
 
     with bind_audit_settings(Settings()):
-        both_jobs, _ = _probe_jobs(
-            "127.0.0.1", probe_port_map("both"), args, include_shodan=False
-        )
+        both_jobs, _ = _probe_jobs("127.0.0.1", probe_port_map("both"), args, include_shodan=False)
         docker_jobs, _ = _probe_jobs(
             "127.0.0.1", probe_port_map("docker-research"), args, include_shodan=False
         )
@@ -104,9 +102,7 @@ def test_engine_schedules_today_protocol_faces():
     assert expected_docker <= {name for name, _ in docker_jobs}
     # IANA must not schedule the lab trap face.
     with bind_audit_settings(Settings()):
-        iana_jobs, _ = _probe_jobs(
-            "127.0.0.1", probe_port_map("iana"), args, include_shodan=False
-        )
+        iana_jobs, _ = _probe_jobs("127.0.0.1", probe_port_map("iana"), args, include_shodan=False)
     iana_names = {name for name, _ in iana_jobs}
     assert "snmp:162" in iana_names
     assert "snmp:1162" not in iana_names
