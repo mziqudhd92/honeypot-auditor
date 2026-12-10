@@ -19,7 +19,7 @@ from typing import Any
 
 from honeypot_auditor.models import Indicator, skipped_indicator
 from honeypot_auditor.netutil import closed_reason, tcp_roundtrips, tcp_transact
-from honeypot_auditor.probes.common import is_safe_mode, jittered_reconnect_pause
+from honeypot_auditor.probes.common import is_safe_mode, jittered_reconnect_pause, skip_suite
 
 BGP_MARKER = b"\xff" * 16
 BGP_HEADER_LEN = 19
@@ -174,9 +174,15 @@ def parse_open(body: bytes) -> dict[str, Any] | None:
     my_as, hold = struct.unpack_from("!HH", body, 1)
     bgp_id = body[5:9]
     opt_len = body[9]
-    if len(body) < 10 + opt_len:
+    start = 10
+    if opt_len and body[10:11] == b"\xff":
+        if len(body) < 13:
+            return None
+        opt_len = int.from_bytes(body[11:13], "big")
+        start = 13
+    if len(body) != start + opt_len:
         return None
-    opts = body[10 : 10 + opt_len]
+    opts = body[start:]
     return {
         "version": version,
         "my_as": my_as,
@@ -314,6 +320,16 @@ def probe_bgp(host: str, port: int) -> list[Indicator]:
 
     messages = iter_bgp_messages(baseline)
     peer_open = _first_of_type(messages, TYPE_OPEN)
+    if peer_open is None and (
+        (len(baseline) < BGP_HEADER_LEN and BGP_MARKER.startswith(baseline[:16]))
+        or any(
+            m["type"] == TYPE_OPEN
+            and BGP_HEADER_LEN <= m["length"] <= 4096
+            and len(m["raw"]) < m["length"]
+            for m in messages
+        )
+    ):
+        return skip_suite(_BGP_SKIP, "incomplete BGP OPEN reply", protocol="bgp")
     if peer_open is None and not any(m.get("valid_header") for m in messages):
         return _framing_fail_suite(
             baseline,
@@ -338,6 +354,8 @@ def probe_bgp(host: str, port: int) -> list[Indicator]:
         framing_detail = f"BGP OPEN length={peer_open['length']}"
         open_body = bytes(peer_open["body"])
         parsed = parse_open(open_body)
+        if parsed is None:
+            return skip_suite(_BGP_SKIP, "invalid BGP OPEN body", protocol="bgp")
 
     evidence = baseline[:80].hex()
 
@@ -402,8 +420,8 @@ def probe_bgp(host: str, port: int) -> list[Indicator]:
 
     open_msgs = iter_bgp_messages(open_raw)
     open_msg = _first_of_type(open_msgs, TYPE_OPEN)
-    open_accepted_a = open_msg is not None
     open_body_a = bytes(open_msg["body"]) if open_msg else b""
+    open_accepted_a = parse_open(open_body_a) is not None
 
     stub_hit = False
     stub_detail = "malformed length unanswered or NOTIFICATION (ok)"
@@ -428,8 +446,8 @@ def probe_bgp(host: str, port: int) -> list[Indicator]:
     raw_b, _err_b = tcp_transact(host, port, open_b)
     msgs_b = iter_bgp_messages(raw_b)
     open_msg_b = _first_of_type(msgs_b, TYPE_OPEN)
-    open_accepted_b = open_msg_b is not None
     open_body_b = bytes(open_msg_b["body"]) if open_msg_b else b""
+    open_accepted_b = parse_open(open_body_b) is not None
 
     open_hit = bool(open_accepted_a and open_accepted_b)
     open_detail = (

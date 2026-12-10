@@ -1,0 +1,17 @@
+{
+  "source": "ghcr.io/ergochat/ergo@sha256:72db5b93b437ea0512fb79d9d4d035f0916ccba07ed736dec19e8d5b5a73f972",
+  "exchanges": [
+    {
+      "request": "PING :capture-alpha\r\n",
+      "reply": ":ergo.test PONG ergo.test capture-alpha\r\n"
+    },
+    {
+      "request": "PING :capture-beta\r\n",
+      "reply": ":ergo.test PONG ergo.test capture-beta\r\n"
+    },
+    {
+      "request": "PING :capture-alpha\r\n",
+      "reply": ":ergo.test PONG ergo.test capture-alpha\r\n"
+    }
+  ]
+}

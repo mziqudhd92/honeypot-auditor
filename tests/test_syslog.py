@@ -61,29 +61,29 @@ def test_syslog_silent_channel_is_clean():
         inds = syslog.probe_syslog("127.0.0.1", 514)
     by_id = {i.id: i for i in inds}
     assert not any(i.triggered for i in inds)
-    assert "silent" in by_id["syslog.unexpected_reply"].detail
+    assert "no observable reply" in by_id["syslog.unexpected_reply"].detail
     assert not by_id["syslog.tcp_reply"].triggered
 
 
-def test_syslog_safe_mode_skips_tcp_only():
-    sock = _FakeTcpSock(lambda size: b"should-not-send")
+def test_syslog_safe_mode_does_not_send_messages():
     with (
-        patch.object(syslog, "udp_exchange", return_value=_exchange()),
-        patch.object(syslog, "create_connection", return_value=sock),
+        patch.object(syslog, "udp_exchange") as exchange,
+        patch.object(syslog, "create_connection") as connect,
         patch.object(syslog, "is_safe_mode", return_value=True),
     ):
         inds = syslog.probe_syslog("127.0.0.1", 514)
-    by_id = {i.id: i for i in inds}
-    assert by_id["syslog.tcp_reply"].skipped
-    assert not sock.sent
+    assert all(i.skipped and not i.triggered for i in inds)
+    exchange.assert_not_called()
+    connect.assert_not_called()
 
 
 def test_syslog_udp_reply_is_a_tell():
-    with patch.object(syslog, "udp_exchange", return_value=_exchange(data=b"ack?")):
+    with patch.object(syslog, "udp_exchange", return_value=_exchange(data=b"ack?")) as exchange:
         inds = syslog.probe_syslog("127.0.0.1", 514)
     by_id = {i.id: i for i in inds}
     assert by_id["syslog.unexpected_reply"].triggered
     assert "never acknowledges" in by_id["syslog.unexpected_reply"].detail
+    assert all(call.kwargs["connected"] for call in exchange.call_args_list)
 
 
 def test_syslog_udp_errors_skip_udp_tell():

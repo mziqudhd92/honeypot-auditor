@@ -108,19 +108,24 @@ def pack_record(message: bytes) -> bytes:
 
 def unpack_record(data: bytes) -> tuple[bytes, str]:
     """Return ``(message, error)``. Empty message with error describes the fault."""
-    if len(data) < 4:
-        return b"", f"short RPC record header ({len(data)} bytes)"
-    header = struct.unpack("!I", data[:4])[0]
-    last = bool(header & 0x80000000)
-    length = header & 0x7FFFFFFF
-    if not last:
-        return b"", "multi-fragment RPC record (probe expects single fragment)"
-    if length > 65535:
-        return b"", f"RPC fragment length {length} exceeds probe cap"
-    body = data[4 : 4 + length]
-    if len(body) != length:
-        return body, f"RPC fragment claimed {length} delivered {len(body)}"
-    return body, ""
+    fragments: list[bytes] = []
+    offset = total = 0
+    for _ in range(64):
+        if len(data) - offset < 4:
+            return b"", "incomplete RPC record header"
+        header = struct.unpack_from("!I", data, offset)[0]
+        length = header & 0x7FFFFFFF
+        total += length
+        offset += 4
+        if total > 65535:
+            return b"", "RPC record exceeds probe byte limit"
+        if len(data) - offset < length:
+            return b"", "incomplete RPC fragment"
+        fragments.append(data[offset : offset + length])
+        offset += length
+        if header & 0x80000000:
+            return b"".join(fragments), ""
+    return b"", "RPC record exceeds probe fragment limit"
 
 
 def build_null_call(
@@ -184,16 +189,20 @@ def build_prog_mismatch_reply(*, xid: int, low: int = NFS_V4, high: int = NFS_V4
 def parse_rpc_reply(data: bytes) -> RpcReply | None:
     """Parse a record-marked RPC REPLY; return None if framing is invalid."""
     body, err = unpack_record(data)
-    # Incomplete / multi-fragment / oversize records are framing faults — never
-    # treat a truncated fragment as a successful REPLY (partial XDR is unsafe).
     if err or not body:
         return None
     if len(body) < 12:
         return None
     xid, msg_type, reply_stat = struct.unpack("!III", body[:12])
-    if msg_type != MSG_REPLY:
+    if msg_type != MSG_REPLY or reply_stat not in (0, 1):
         return None
     if reply_stat != MSG_ACCEPTED:
+        if len(body) < 16:
+            return None
+        reject_stat = struct.unpack_from("!I", body, 12)[0]
+        required = {0: 24, 1: 20}.get(reject_stat)
+        if required is None or len(body) < required:
+            return None
         return RpcReply(xid=xid, reply_stat=reply_stat, accept_stat=None, raw_body=body)
     # verf + accept_stat
     if len(body) < 20:
@@ -206,6 +215,8 @@ def parse_rpc_reply(data: bytes) -> RpcReply | None:
     if pos + 4 > len(body):
         return None
     accept_stat = struct.unpack("!I", body[pos : pos + 4])[0]
+    if accept_stat > 5 or (accept_stat == ACCEPT_PROG_MISMATCH and pos + 12 > len(body)):
+        return None
     return RpcReply(xid=xid, reply_stat=reply_stat, accept_stat=accept_stat, raw_body=body)
 
 
@@ -266,8 +277,8 @@ def _tcp_null(
     rid = secrets.randbelow(0xFFFFFFFF) if xid is None else int(xid) & 0xFFFFFFFF
     payload = build_null_call(xid=rid, prog=prog, vers=vers)
     raw, err = tcp_transact(host, port, payload)
-    if err and not raw:
-        return b"", None, closed_reason(err), rid
+    if err:
+        return raw, None, closed_reason(err), rid
     if not raw:
         return b"", None, "", rid
     return raw, parse_rpc_reply(raw), "", rid
@@ -276,7 +287,7 @@ def _tcp_null(
 def probe_nfs(host: str, port: int) -> list[Indicator]:
     """NFSv4+ TCP/2049 — NULL-only ONC RPC façade checks."""
     base_raw, base_msg, base_err, base_xid = _tcp_null(host, port)
-    if base_err and not base_raw:
+    if base_err:
         return skip_suite(_NFS_SKIP, base_err, protocol="nfs", error=base_err)
 
     if not base_raw:
@@ -300,6 +311,9 @@ def probe_nfs(host: str, port: int) -> list[Indicator]:
 
     evidence = base_raw[:80].hex()
     if base_msg is None:
+        _, record_error = unpack_record(base_raw)
+        if record_error.startswith("incomplete"):
+            return skip_suite(_NFS_SKIP, record_error, protocol="nfs")
         framing_detail = f"unrecognized RPC reply ({len(base_raw)} bytes)"
         out: list[Indicator] = []
         for spec in _NFS_SKIP:
@@ -374,45 +388,40 @@ def probe_nfs(host: str, port: int) -> list[Indicator]:
 
     # --- illegal NFS version still SUCCESS ---
     bad_vers = 99
-    ver_raw, ver_msg, ver_err, _ver_xid = _tcp_null(host, port, vers=bad_vers)
-    version_skipped = not ver_raw and bool(ver_err)
-    version_hit = bool(
-        ver_msg is not None
-        and ver_msg.reply_stat == MSG_ACCEPTED
-        and ver_msg.accept_stat == ACCEPT_SUCCESS
-    )
-    version_detail = (
-        f"NULL with NFS vers={bad_vers} returned SUCCESS (expected PROG_MISMATCH)"
-        if version_hit
-        else (
-            ver_err
-            if version_skipped
-            else (
-                f"illegal vers rejected (accept_stat={ver_msg.accept_stat})"
-                if ver_msg is not None
-                else "illegal vers unanswered/unparseable"
-            )
-        )
-    )
+    ver_raw, ver_msg, ver_err, ver_xid = _tcp_null(host, port, vers=bad_vers)
+    version_skipped = ver_msg is None or ver_msg.xid != ver_xid
+    version_hit = False
+    if ver_msg is None or ver_msg.xid != ver_xid:
+        version_detail = ver_err or "no matching RPC reply"
+    elif ver_msg.reply_stat == MSG_ACCEPTED and ver_msg.accept_stat == ACCEPT_SUCCESS:
+        version_hit = True
+        version_detail = f"NULL with NFS vers={bad_vers} returned SUCCESS (expected PROG_MISMATCH)"
+    else:
+        version_detail = f"illegal vers rejected (accept_stat={ver_msg.accept_stat})"
 
     # --- dual non-NFS programs both SUCCESS (gated) ---
-    prog_a_raw, parsed_a, err_a, _ = _tcp_null(host, port, prog=PORTMAP_PROGRAM)
+    prog_a_raw, parsed_a, err_a, xid_a = _tcp_null(host, port, prog=PORTMAP_PROGRAM)
     jittered_reconnect_pause()
-    prog_b_raw, parsed_b, err_b, _ = _tcp_null(host, port, prog=MOUNT_PROGRAM)
-    prog_success = (
+    prog_b_raw, parsed_b, err_b, xid_b = _tcp_null(host, port, prog=MOUNT_PROGRAM)
+    prog_skipped = True
+    prog_success = False
+    prog_detail = "no matching pair of RPC replies"
+    if (
         parsed_a is not None
-        and parsed_a.reply_stat == MSG_ACCEPTED
-        and parsed_a.accept_stat == ACCEPT_SUCCESS
+        and parsed_a.xid == xid_a
         and parsed_b is not None
-        and parsed_b.reply_stat == MSG_ACCEPTED
-        and parsed_b.accept_stat == ACCEPT_SUCCESS
-    )
-    prog_skipped = not prog_a_raw and not prog_b_raw and bool(err_a or err_b)
-    prog_detail = (
-        "portmap(100000) and mountd(100005) NULL both returned SUCCESS on 2049"
-        if prog_success
-        else "non-NFS programs were not both accepted as SUCCESS"
-    )
+        and parsed_b.xid == xid_b
+    ):
+        prog_skipped = False
+        prog_success = (
+            parsed_a.reply_stat == parsed_b.reply_stat == MSG_ACCEPTED
+            and parsed_a.accept_stat == parsed_b.accept_stat == ACCEPT_SUCCESS
+        )
+        prog_detail = (
+            "portmap(100000) and mountd(100005) NULL both returned SUCCESS on 2049"
+            if prog_success
+            else "non-NFS programs were not both accepted as SUCCESS"
+        )
 
     # --- XID freeze / reply clone (also catch baseline non-echo) ---
     freeze_hit = False
@@ -423,32 +432,17 @@ def probe_nfs(host: str, port: int) -> list[Indicator]:
         freeze_detail = f"baseline reply XID {base_msg.xid} did not echo request XID {base_xid}"
 
     xid_b = (base_xid + 0x11111111) & 0xFFFFFFFF
-    if xid_b == base_xid:
-        xid_b = (base_xid + 1) & 0xFFFFFFFF
     jittered_reconnect_pause()
     clone_raw, clone_msg, clone_err, sent_xid = _tcp_null(host, port, xid=xid_b)
     if not freeze_hit:
-        if not clone_raw and bool(clone_err):
+        if clone_msg is None:
             freeze_skipped = True
-            freeze_detail = clone_err or "no second NULL reply (inconclusive)"
-        elif base_raw and clone_raw and sent_xid != base_xid:
-            # Compare complete RPC bodies only (reject incomplete fragments).
-            body_a, err_a_body = unpack_record(base_raw)
-            body_b, err_b_body = unpack_record(clone_raw)
-            if not err_a_body and not err_b_body and body_a and body_b and body_a == body_b:
-                freeze_hit = True
-                freeze_detail = (
-                    "two NFSv4 NULL calls with distinct XIDs received bitwise-identical "
-                    "RPC bodies (XID not refreshed)"
-                )
-            elif clone_msg is not None and clone_msg.xid != sent_xid:
-                freeze_hit = True
-                freeze_detail = f"reply XID {clone_msg.xid} did not echo request XID {sent_xid}"
-            else:
-                freeze_detail = "distinct XIDs produced distinct RPC replies (ok)"
-        elif clone_err:
-            freeze_skipped = True
-            freeze_detail = clone_err or "no second NULL reply (inconclusive)"
+            freeze_detail = clone_err or "no valid second NULL reply (inconclusive)"
+        elif clone_msg.xid != sent_xid:
+            freeze_hit = True
+            freeze_detail = f"reply XID {clone_msg.xid} did not echo request XID {sent_xid}"
+        else:
+            freeze_detail = "distinct XIDs produced distinct RPC replies (ok)"
 
     stock = _stock_hit(base_raw)
     stock_hit = bool(stock)
@@ -466,7 +460,7 @@ def probe_nfs(host: str, port: int) -> list[Indicator]:
             detail=version_detail,
             evidence=(ver_raw[:80].hex() if ver_raw else evidence),
             skipped=version_skipped,
-            skip_reason=ver_err if version_skipped else "",
+            skip_reason=version_detail if version_skipped else "",
             fidelity="high" if version_hit else "medium",
         ),
         _ind(
@@ -475,7 +469,9 @@ def probe_nfs(host: str, port: int) -> list[Indicator]:
             detail=prog_detail,
             evidence=f"a={prog_a_raw[:40].hex()} b={prog_b_raw[:40].hex()}",
             skipped=prog_skipped,
-            skip_reason="; ".join(x for x in (err_a, err_b) if x),
+            skip_reason=("; ".join(x for x in (err_a, err_b) if x) or prog_detail)
+            if prog_skipped
+            else "",
             fidelity="medium",
             requires_corroboration=True,
         ),

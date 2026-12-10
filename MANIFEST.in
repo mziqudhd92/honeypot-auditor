@@ -1,1 +1,3 @@
 include docs/DECEPTION-AUDIT.md
+include tests/fixtures/replays/irc_ergo_ping.json
+include tests/fixtures/replays/rtsp_mediamtx_options.json
