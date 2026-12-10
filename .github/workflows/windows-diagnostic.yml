@@ -1,0 +1,24 @@
+name: Windows release diagnostic
+on:
+  push:
+    branches: [codex/v140-windows-diagnostic]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78
+        with:
+          python-version: "3.12"
+          enable-cache: true
+      - run: uv sync --frozen --extra full --extra dev
+      - name: Run tagged code with verbose test names and stack dumps
+        env:
+          PYTHONUNBUFFERED: "1"
+        run: |
+          uv run --no-sync python -c "import subprocess, sys; subprocess.run([sys.executable, '-m', 'pytest', '-vv', '--no-cov', '-m', 'not integration', '-o', 'faulthandler_timeout=40'], check=True, timeout=225)"
