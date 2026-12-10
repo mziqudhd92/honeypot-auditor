@@ -6,6 +6,13 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+- The local UI lists protocols and ports from the installed presets. Audit requests
+  use a per-launch token and same-origin checks. Busy audits return 429 and
+  request bodies over 64 KiB return 413. See the [local API example](docs/tutorials/web-ui.md).
+- File exports atomically replace the destination with a private temporary file.
+- CI checks verdicts against pinned lab images and runs a bounded offline
+  parser corpus for BGP, NFS and SNMP. Truncated BGP OPEN options are rejected.
+
 ## [1.3.0] - 2026-12-08
 
 Protocol + docs minor: BGP, NFS v4+, SNMP-over-TCP / trap faces, Syslog polish,

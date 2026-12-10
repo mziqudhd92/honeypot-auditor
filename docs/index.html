@@ -202,6 +202,7 @@
         <a href="#cli-flags">flags</a>
         <a href="#scoring">scoring</a>
         <a href="#protocols">protocols</a>
+        <a href="#web-ui">web UI</a>
         <a href="#agents">agents / SEO</a>
         <a href="#rules">rules</a>
       </nav>
@@ -660,6 +661,23 @@ honeypot-auditor --target HOST -p 22 --confirm-authorized --deep</pre>
         </p>
           </div>
         </details>
+      </section>
+
+      <section class="panel" id="web-ui">
+        <h2>Local web UI</h2>
+        <p>Run <code>honeypot-auditor serve</code> and open the printed loopback
+          address. Enter one authorized host. Expand <strong>Supported protocols and preset ports</strong>
+          below the Ports field to see every engine and its IANA and Docker research ports.
+          This reference works offline. The default <code>both</code> preset uses both columns.</p>
+        <p>The registry includes BGP (TCP 179 / 1179), NFSv4+ (TCP 2049 / 12049),
+          SNMP agents and notifications (UDP and TCP 161, 162 / 1161, 1162), and
+          Syslog (UDP and TCP 514 / 10514). <a href="#protocols">Browse all protocols</a>.</p>
+        <p>The current source checkout includes the protocol table and per-launch session token.
+          The browser supplies the token automatically. Local scripts read <code>token</code>
+          from <code>GET /api/session</code> and send <code>X-Audit-Token</code> with
+          <code>POST /api/audit</code>. A busy audit returns 429, and a body over 64 KiB
+          returns 413. Saved reports remain available during an audit.</p>
+        <p><a href="https://github.com/mziqudhd92/honeypot-auditor/blob/main/docs/tutorials/web-ui.md">Full UI tutorial, API example, and troubleshooting</a></p>
       </section>
 
       <section class="panel" id="agents">

@@ -37,6 +37,16 @@ Docker golden tests run separately. With the benchmark Compose fixtures running,
 
 When changing probe or scoring logic, add or update tests and keep `make test-cov` green before opening a PR.
 
+The fixture images are pinned by digest. The nginx control must stay clean,
+Cowrie SSH must retain its confirmed verdict, and Dionaea’s HTTP listener
+must retain its inconclusive verdict with evidence of a silent connection.
+When updating a digest, verify the observed outcome before changing the expectation.
+
+`pytest --no-cov tests/test_wire_parser_properties.py` runs the deterministic
+BGP, NFS and SNMP corpus offline, including every truncation of generated
+frames. The child process has a 30-second deadline and an 8 MiB traced Python
+allocation budget.
+
 ## Code conventions
 
 - Probes deliberately **contain their own exceptions**: a probe wraps its socket work in

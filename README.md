@@ -63,7 +63,7 @@ Passive intel ([Shodan Honeyscore](https://honeyscore.shodan.io/)) plus active,
 
 **Docs hub:** [docs/README.md](docs/README.md) · [CLI](docs/CLI.md) · [Deep mode](docs/DEEP.md) · [Strategies](docs/strategies/) · [Scoring](docs/SCORING.md) · [Exports](docs/EXPORTS.md)
 
-Quickstart Tutorials: [AWS Spot honeypot lab](docs/tutorials/aws-spot-honeypot-lab.md) · [Local web UI](docs/tutorials/web-ui.md) (`serve`, XP.css)
+Quickstart Tutorials: [AWS Spot honeypot lab](docs/tutorials/aws-spot-honeypot-lab.md) · [Local web UI](docs/tutorials/web-ui.md) (`serve`, XP.css) · [Online UI and protocol guide](https://mziqudhd92.github.io/honeypot-auditor/#web-ui)
 
 <p align="center">
   <img src="docs/tutorials/readme-web-ui-overview.png" alt="Honeypot Auditor local web UI (XP.css): New audit form, result panel, and IP-grouped SQLite history with a Confirmed Honeypot row expanded." width="920">

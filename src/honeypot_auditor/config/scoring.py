@@ -389,8 +389,7 @@ PROTOCOL_STRATEGIES: dict[str, dict[str, str]] = {
             "SUCCESS on TCP/2049 (program façade; gated)"
         ),
         "state_nonpersist": (
-            "bitwise-identical RPC bodies across distinct XIDs, or reply XID "
-            "not echoed"
+            "bitwise-identical RPC bodies across distinct XIDs, or reply XID not echoed"
         ),
         "static_signature": (
             "ONC RPC record-marking / REPLY framing · illegal NFS version "

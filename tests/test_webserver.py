@@ -6,6 +6,7 @@ import json
 import threading
 import urllib.error
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
@@ -29,6 +30,11 @@ def server(tmp_path, monkeypatch):
 def _get(url: str):
     with urllib.request.urlopen(url, timeout=10) as resp:
         return resp.status, resp.read()
+
+
+def _session_header(base: str) -> dict[str, str]:
+    _, body = _get(base + "/api/session")
+    return {"X-Audit-Token": json.loads(body)["token"]}
 
 
 def _get_request(url: str) -> urllib.request.Request:
@@ -68,7 +74,7 @@ def test_audit_run_persists_to_sqlite(server):
     request = urllib.request.Request(
         server + "/api/audit",
         data=json.dumps({"target": "127.0.0.1", "ports": "9", "timeout": 1}).encode(),
-        headers={"Content-Type": "application/json"},
+        headers={"Content-Type": "application/json", **_session_header(server)},
         method="POST",
     )
     with urllib.request.urlopen(request, timeout=120) as resp:
@@ -99,7 +105,7 @@ def test_audit_requires_boolean_flags(server, monkeypatch, field, value):
     request = urllib.request.Request(
         server + "/api/audit",
         data=json.dumps({"target": "127.0.0.1", field: value}).encode(),
-        headers={"Content-Type": "application/json"},
+        headers={"Content-Type": "application/json", **_session_header(server)},
         method="POST",
     )
     with pytest.raises(urllib.error.HTTPError) as excinfo:
@@ -114,7 +120,7 @@ def test_public_target_without_confirmation_is_rejected(server):
     request = urllib.request.Request(
         server + "/api/audit",
         data=json.dumps({"target": "1.1.1.1", "ports": "9", "timeout": 1}).encode(),
-        headers={"Content-Type": "application/json"},
+        headers={"Content-Type": "application/json", **_session_header(server)},
         method="POST",
     )
     try:
@@ -129,7 +135,7 @@ def test_bad_params_return_400(server):
     request = urllib.request.Request(
         server + "/api/audit",
         data=json.dumps({"target": "", "ports": "9"}).encode(),
-        headers={"Content-Type": "application/json"},
+        headers={"Content-Type": "application/json", **_session_header(server)},
         method="POST",
     )
     try:
@@ -188,7 +194,8 @@ def test_local_origin_post_is_accepted(server):
         data=json.dumps({"target": "127.0.0.1", "ports": "9", "timeout": 1}).encode(),
         headers={
             "Content-Type": "application/json",
-            "Origin": "http://127.0.0.1:8337",
+            "Origin": server,
+            **_session_header(server),
         },
         method="POST",
     )
@@ -196,20 +203,12 @@ def test_local_origin_post_is_accepted(server):
         assert resp.status == 200
 
 
-def test_host_header_ipv6_bracket_parsing():
-    from honeypot_auditor.webserver import _Handler
-
-    assert _Handler._hostname_from_host_header("[::1]:8337") == "::1"
-    assert _Handler._hostname_from_host_header("127.0.0.1:8337") == "127.0.0.1"
-    assert _Handler._hostname_from_host_header("localhost") == "localhost"
-
-
 def test_stored_audit_downloads_in_all_formats(server):
     # run one audit to populate storage
     request = urllib.request.Request(
         server + "/api/audit",
         data=json.dumps({"target": "127.0.0.1", "ports": "9", "timeout": 1}).encode(),
-        headers={"Content-Type": "application/json"},
+        headers={"Content-Type": "application/json", **_session_header(server)},
         method="POST",
     )
     with urllib.request.urlopen(request, timeout=120) as resp:
@@ -233,9 +232,13 @@ def test_stored_audit_downloads_in_all_formats(server):
 
 
 def _post(url: str, body: bytes, headers: dict | None = None) -> urllib.request.Request:
-    return urllib.request.Request(
-        url, data=body, headers=headers or {"Content-Type": "application/json"}, method="POST"
-    )
+    base = url.partition("/api/")[0]
+    request_headers = {
+        "Content-Type": "application/json",
+        **_session_header(base),
+        **(headers or {}),
+    }
+    return urllib.request.Request(url, data=body, headers=request_headers, method="POST")
 
 
 def _expect_error(request: urllib.request.Request, code: int, timeout: int = 10) -> dict:
@@ -250,6 +253,7 @@ def _expect_error(request: urllib.request.Request, code: int, timeout: int = 10)
 @pytest.mark.parametrize(
     ("params", "message"),
     [
+        ({"target": "127.0.0.0/24"}, "one IP or hostname"),
         ({"target": "127.0.0.1", "preset": "nsa"}, "preset"),
         ({"target": "127.0.0.1", "timeout": "fast"}, "timeout must be a number"),
         ({"target": "127.0.0.1", "timeout": None}, "timeout must be a number"),
@@ -301,7 +305,7 @@ def test_post_with_local_referer_is_accepted(server):
             json.dumps({"target": "127.0.0.1", "ports": "9", "timeout": 1}).encode(),
             headers={
                 "Content-Type": "application/json",
-                "Referer": "http://localhost/anything",
+                "Referer": server + "/anything",
             },
         ),
         timeout=120,
@@ -400,3 +404,104 @@ def test_run_webserver_serves_until_interrupted(monkeypatch, capsys):
     fake2 = _FakeServer()
     monkeypatch.setattr(webserver, "create_server", lambda port: fake2)
     assert webserver.run_webserver(None) == 0
+
+
+def test_ui_protocol_reference_tracks_all_presets(server):
+    from honeypot_auditor.config.ports import probe_port_map
+
+    _, page = _get(server + "/")
+    iana, lab = probe_port_map("iana"), probe_port_map("docker-research")
+    for protocol in probe_port_map("both"):
+        row = (
+            f'<th scope="row">{protocol.upper()}</th>'
+            f"<td>{', '.join(map(str, iana[protocol]))}</td>"
+            f"<td>{', '.join(map(str, lab[protocol]))}</td>"
+        )
+        assert row.encode() in page
+    assert b"__PROTOCOL_ROWS__" not in page
+
+
+@pytest.mark.parametrize("change", ["port", "scheme", "hostname", "malformed"])
+def test_audit_rejects_mismatched_origin_even_with_token(server, change):
+    sources = {
+        "port": "http://127.0.0.1:0",
+        "scheme": server.replace("http:", "https:"),
+        "hostname": server.replace("127.0.0.1", "localhost"),
+        "malformed": "http://[",
+    }
+    request = _post(server + "/api/audit", b"{}", {"Origin": sources[change]})
+    assert "origin" in _expect_error(request, 403)["error"]
+
+
+def test_token_is_per_launch_and_required(server):
+    with create_server(0) as other:
+        for headers in ({}, {"X-Audit-Token": other.audit_token}):
+            request = urllib.request.Request(server + "/api/audit", data=b"{}", headers=headers)
+            assert "token" in _expect_error(request, 403)["error"]
+
+
+def test_busy_audit_keeps_history_available_and_releases_slot(server, monkeypatch):
+    started, release = threading.Event(), threading.Event()
+
+    def held(_params):
+        started.set()
+        assert release.wait(5)
+        return {"ok": True}
+
+    monkeypatch.setattr("honeypot_auditor.webserver._run_audit", held)
+
+    def submit():
+        with urllib.request.urlopen(_post(server + "/api/audit", b"{}"), timeout=10) as response:
+            return json.load(response)
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        first = pool.submit(submit)
+        try:
+            assert started.wait(5)
+            assert "in progress" in _expect_error(_post(server + "/api/audit", b"{}"), 429)["error"]
+            assert _get(server + "/api/audits")[0] == 200
+        finally:
+            release.set()
+        assert first.result() == {"ok": True}
+    assert submit() == {"ok": True}
+
+
+def test_oversized_request_rejected_before_body(server):
+    from http.client import HTTPConnection
+    from urllib.parse import urlsplit
+
+    connection = HTTPConnection(urlsplit(server).netloc, timeout=2)
+    try:
+        connection.request(
+            "POST",
+            "/api/audit",
+            headers={
+                **_session_header(server),
+                "Content-Length": "65537",
+            },
+        )
+        assert connection.getresponse().status == 413
+    finally:
+        connection.close()
+
+
+def test_connection_cap_responds_without_spawning_another_handler(monkeypatch):
+    from http.client import HTTPConnection
+
+    monkeypatch.setattr("honeypot_auditor.webserver._MAX_CONNECTIONS", 1)
+    with create_server(0) as srv:
+        thread = threading.Thread(target=srv.serve_forever, daemon=True)
+        thread.start()
+        base = "http://127.0.0.1:" + str(srv.server_port)
+        try:
+            with srv.connections:
+                conn = HTTPConnection("127.0.0.1", srv.server_port, timeout=2)
+                try:
+                    conn.request("GET", "/")
+                    assert conn.getresponse().status == 503
+                finally:
+                    conn.close()
+            assert _get(base + "/")[0] == 200
+        finally:
+            srv.shutdown()
+            thread.join()

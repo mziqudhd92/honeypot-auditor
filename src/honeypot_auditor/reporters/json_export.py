@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import os
-from contextlib import suppress
+import tempfile
 from pathlib import Path
 
 from honeypot_auditor.models import AuditReport
@@ -14,12 +14,14 @@ REPORT_SCHEMA_VERSION = "1.0"
 
 def write_owner_only(dest: Path, text: str) -> None:
     """Write report text readable only by the owner (reports hold target evidence)."""
-    fd = os.open(dest, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    # newline="" so csv.writer's \r\n is not re-translated to \r\r\n on Windows.
-    with os.fdopen(fd, "w", encoding="utf-8", newline="") as fh:
-        fh.write(text)
-    with suppress(OSError):
-        dest.chmod(0o600)  # enforce on files created earlier with default perms
+    fd, name = tempfile.mkstemp(dir=dest.parent)
+    temporary = Path(name)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="") as fh:
+            fh.write(text)
+        os.replace(temporary, dest)
+    finally:
+        temporary.unlink(missing_ok=True)
 
 
 def _report_payload(report: AuditReport) -> dict:

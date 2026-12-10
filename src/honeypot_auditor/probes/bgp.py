@@ -174,7 +174,9 @@ def parse_open(body: bytes) -> dict[str, Any] | None:
     my_as, hold = struct.unpack_from("!HH", body, 1)
     bgp_id = body[5:9]
     opt_len = body[9]
-    opts = body[10 : 10 + opt_len] if len(body) >= 10 + opt_len else body[10:]
+    if len(body) < 10 + opt_len:
+        return None
+    opts = body[10 : 10 + opt_len]
     return {
         "version": version,
         "my_as": my_as,

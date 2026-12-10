@@ -298,18 +298,9 @@ def probe_nfs(host: str, port: int) -> list[Indicator]:
             skipped_indicator(*_spec("nfs.stock_payload"), "silent TCP accept", protocol="nfs"),
         ]
 
-    framing_hit = base_msg is None
-    if framing_hit:
-        framing_detail = f"unrecognized RPC reply ({len(base_raw)} bytes)"
-    else:
-        assert base_msg is not None
-        framing_detail = (
-            f"RPC REPLY xid={base_msg.xid} reply_stat={base_msg.reply_stat} "
-            f"accept_stat={base_msg.accept_stat}"
-        )
     evidence = base_raw[:80].hex()
-
-    if framing_hit:
+    if base_msg is None:
+        framing_detail = f"unrecognized RPC reply ({len(base_raw)} bytes)"
         out: list[Indicator] = []
         for spec in _NFS_SKIP:
             if spec[0] == "nfs.framing":
@@ -352,6 +343,10 @@ def probe_nfs(host: str, port: int) -> list[Indicator]:
                 out.append(skipped_indicator(*spec, "not an RPC REPLY speaker", protocol="nfs"))
         return out
 
+    framing_detail = (
+        f"RPC REPLY xid={base_msg.xid} reply_stat={base_msg.reply_stat} "
+        f"accept_stat={base_msg.accept_stat}"
+    )
     if is_safe_mode():
         reason = "safe-mode: handshake-only probe"
         safe_out: list[Indicator] = []
@@ -423,12 +418,9 @@ def probe_nfs(host: str, port: int) -> list[Indicator]:
     freeze_hit = False
     freeze_detail = "XID freeze not evaluated"
     freeze_skipped = False
-    assert base_msg is not None
     if base_msg.xid != base_xid:
         freeze_hit = True
-        freeze_detail = (
-            f"baseline reply XID {base_msg.xid} did not echo request XID {base_xid}"
-        )
+        freeze_detail = f"baseline reply XID {base_msg.xid} did not echo request XID {base_xid}"
 
     xid_b = (base_xid + 0x11111111) & 0xFFFFFFFF
     if xid_b == base_xid:
@@ -451,9 +443,7 @@ def probe_nfs(host: str, port: int) -> list[Indicator]:
                 )
             elif clone_msg is not None and clone_msg.xid != sent_xid:
                 freeze_hit = True
-                freeze_detail = (
-                    f"reply XID {clone_msg.xid} did not echo request XID {sent_xid}"
-                )
+                freeze_detail = f"reply XID {clone_msg.xid} did not echo request XID {sent_xid}"
             else:
                 freeze_detail = "distinct XIDs produced distinct RPC replies (ok)"
         elif clone_err:

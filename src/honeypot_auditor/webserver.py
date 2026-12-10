@@ -12,20 +12,23 @@ Usage: honeypot-auditor serve [--port 8337]
 from __future__ import annotations
 
 import json
+import secrets
 import threading
+from html import escape
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlparse, urlsplit
+from urllib.parse import urlsplit
 
 from honeypot_auditor import storage
+from honeypot_auditor.config.ports import PORT_PRESET_CHOICES, probe_port_map
 from honeypot_auditor.engine import Auditor
 from honeypot_auditor.reporters.json_export import _report_payload as report_payload
 
 _BIND_HOST = "127.0.0.1"
 DEFAULT_PORT = 8337
-_ALLOWED_PRESETS = ("both", "iana", "docker-research")
-_LOCAL_HOSTNAMES = frozenset({"127.0.0.1", "localhost", "::1"})
+_MAX_BODY = 64 * 1024
+_MAX_CONNECTIONS = 16
 
 # Vendored XP.css (MIT, https://botoxparty.github.io/XP.css/) + pixel fonts.
 _STATIC_TYPES = {
@@ -37,8 +40,6 @@ _STATIC_TYPES = {
     "PerfectDOSVGA437Win.woff2": "font/woff2",
     "PerfectDOSVGA437Win.woff": "font/woff",
 }
-
-_AUDIT_LOCK = threading.Lock()
 
 _DATA_DIR = None  # resolved lazily so tests can point elsewhere if needed
 
@@ -55,9 +56,11 @@ def _run_audit(params: dict[str, Any]) -> dict[str, Any]:
     target = str(params.get("target", "")).strip()
     if not target:
         raise ValueError("target is required")
+    if "/" in target:
+        raise ValueError("Enter one IP or hostname. Use the CLI for subnet audits.")
     preset = str(params.get("preset", "both")).strip()
-    if preset not in _ALLOWED_PRESETS:
-        raise ValueError(f"preset must be one of {_ALLOWED_PRESETS}")
+    if preset not in PORT_PRESET_CHOICES:
+        raise ValueError(f"preset must be one of {PORT_PRESET_CHOICES}")
     try:
         timeout = float(params.get("timeout", 3))
     except (TypeError, ValueError):
@@ -78,18 +81,57 @@ def _run_audit(params: dict[str, Any]) -> dict[str, Any]:
         deep=deep,
         confirm_authorized=confirm,
     )
-    with _AUDIT_LOCK:
-        try:
-            report = auditor.run()
-        except PermissionError as exc:
-            raise PermissionError(str(exc)) from None
-        audit_id = storage.save_report(report, deep=deep)
+    report = auditor.run()
+    audit_id = storage.save_report(report, deep=deep)
     payload = report_payload(report)
     payload["audit_id"] = audit_id
     return payload
 
 
+def _protocol_reference() -> str:
+    iana = probe_port_map("iana")
+    lab = probe_port_map("docker-research")
+    return "".join(
+        f'<tr><th scope="row">{escape(name.upper())}</th>'
+        f"<td>{', '.join(map(str, iana[name]))}</td>"
+        f"<td>{', '.join(map(str, lab[name]))}</td></tr>"
+        for name in sorted(iana)
+    )
+
+
+class _LocalServer(ThreadingHTTPServer):
+    def __init__(self, port: int):
+        self.audit_token = secrets.token_urlsafe(32)
+        self.audit_slot = threading.Lock()
+        self.connections = threading.BoundedSemaphore(_MAX_CONNECTIONS)
+        super().__init__((_BIND_HOST, port), _Handler)
+
+    def process_request(self, request, client_address):
+        if not self.connections.acquire(blocking=False):
+            try:
+                request.settimeout(0.1)
+                request.sendall(b"HTTP/1.0 503 Service Unavailable\r\nContent-Length: 0\r\n\r\n")
+            except OSError:
+                pass
+            finally:
+                self.shutdown_request(request)
+            return
+        try:
+            request.settimeout(10)
+            super().process_request(request, client_address)
+        except BaseException:
+            self.connections.release()
+            raise
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self.connections.release()
+
+
 class _Handler(BaseHTTPRequestHandler):
+    server: _LocalServer
     server_version = "honeypot-auditor-ui/1.0"
 
     # -- plumbing ---------------------------------------------------------
@@ -113,44 +155,35 @@ class _Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    @staticmethod
-    def _hostname_from_host_header(host: str) -> str:
-        """Extract hostname from a Host header (IPv4, IPv6-bracketed, optional port)."""
-        host = (host or "").lower().strip()
-        if host.startswith("["):
-            end = host.find("]")
-            return host[1:end] if end != -1 else host
-        if host.count(":") == 1:
-            return host.rsplit(":", 1)[0]
-        return host
-
-    @staticmethod
-    def _hostname_from_url(url: str) -> str:
-        hostname = (urlparse(url).hostname or "").lower()
-        return hostname
-
     def _guard(self, *, require_local_origin: bool = False) -> bool:
-        """Reject non-local Host headers (DNS rebinding) and foreign Origins (CSRF)."""
-        host = (self.headers.get("Host") or "").lower()
-        hostname = self._hostname_from_host_header(host)
-        if hostname not in _LOCAL_HOSTNAMES:
-            # Exact match only: "127.0.0.1.evil.com" must NOT pass a prefix check.
+        port = self.server.server_port
+        local_hosts = {f"{name}:{port}" for name in ("localhost", _BIND_HOST)}
+        if port == 80:
+            local_hosts.update(("localhost", _BIND_HOST))
+        hosts = self.headers.get_all("Host", [])
+        if len(hosts) != 1 or hosts[0].lower() not in local_hosts:
             self._send_json({"error": "local interface only"}, status=403)
             return False
         if require_local_origin:
-            origin = (self.headers.get("Origin") or "").strip()
-            if origin:
-                if self._hostname_from_url(origin) not in _LOCAL_HOSTNAMES:
-                    self._send_json({"error": "local origin only"}, status=403)
-                    return False
-            else:
-                # Browsers omit Origin on same-origin GET; for state-changing POSTs
-                # they usually send it. When Origin is absent, require Referer (if
-                # present) to also be local — curl/tests with neither still work.
-                referer = (self.headers.get("Referer") or "").strip()
-                if referer and self._hostname_from_url(referer) not in _LOCAL_HOSTNAMES:
-                    self._send_json({"error": "local origin only"}, status=403)
-                    return False
+            expected = urlsplit("http://" + hosts[0].lower())
+            for header in ("Origin", "Referer"):
+                for value in self.headers.get_all(header, []):
+                    try:
+                        source = urlsplit(value)
+                        matches = (
+                            source.scheme == "http"
+                            and source.hostname == expected.hostname
+                            and (source.port if source.port is not None else 80) == port
+                            and source.username is None
+                            and source.password is None
+                        )
+                        if header == "Origin" and (source.path or source.query or source.fragment):
+                            matches = False
+                    except ValueError:
+                        matches = False
+                    if not matches:
+                        self._send_json({"error": "same origin required"}, status=403)
+                        return False
         return True
 
     # -- routes -----------------------------------------------------------
@@ -159,7 +192,9 @@ class _Handler(BaseHTTPRequestHandler):
             return
         path = urlsplit(self.path).path
         if path == "/" or path == "/index.html":
-            self._send_html(_PAGE)
+            self._send_html(_PAGE.replace("__PROTOCOL_ROWS__", _protocol_reference()))
+        elif path == "/api/session":
+            self._send_json({"token": self.server.audit_token})
         elif path.startswith("/audits/"):
             try:
                 audit_id = int(path.rsplit("/", 1)[-1])
@@ -273,7 +308,7 @@ class _Handler(BaseHTTPRequestHandler):
             "Content-Security-Policy",
             # img-src data: is required for XP.css title-bar control SVG icons.
             "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
-            "script-src 'self' 'unsafe-inline'",
+            "script-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'",
         )
         self.end_headers()
         self.wfile.write(body)
@@ -286,14 +321,35 @@ class _Handler(BaseHTTPRequestHandler):
         if urlsplit(self.path).path != "/api/audit":
             self._send_json({"error": "not found"}, status=404)
             return
+        token = self.headers.get("X-Audit-Token", "")
+        if not token.isascii() or not secrets.compare_digest(token, self.server.audit_token):
+            self._send_json({"error": "valid audit token required"}, status=403)
+            return
+        lengths = self.headers.get_all("Content-Length", [])
+        if len(lengths) != 1 or not lengths[0].isascii() or not lengths[0].isdecimal():
+            self._send_json({"error": "invalid Content-Length"}, status=400)
+            return
+        significant = lengths[0].lstrip("0") or "0"
+        if len(significant) > len(str(_MAX_BODY)) or int(significant) > _MAX_BODY:
+            self._send_json({"error": "audit request exceeds 64 KiB"}, status=413)
+            return
+        if not self.server.audit_slot.acquire(blocking=False):
+            self._send_json({"error": "an audit is already in progress"}, status=429)
+            return
         try:
-            length = int(self.headers.get("Content-Length") or 0)
-            if length < 0:
-                raise ValueError("negative Content-Length")
-            params = json.loads(self.rfile.read(min(length, 64 * 1024)) or b"{}")
+            self._handle_audit(int(significant))
+        finally:
+            self.server.audit_slot.release()
+
+    def _handle_audit(self, length: int) -> None:
+        try:
+            raw = self.rfile.read(length)
+            if len(raw) != length:
+                raise ValueError("incomplete body")
+            params = json.loads(raw)
             if not isinstance(params, dict):
                 raise ValueError("JSON body must be an object")
-        except (ValueError, json.JSONDecodeError):
+        except (ValueError, RecursionError):
             self._send_json({"error": "invalid JSON body"}, status=400)
             return
         try:
@@ -308,9 +364,9 @@ class _Handler(BaseHTTPRequestHandler):
             self._send_json(payload)
 
 
-def create_server(port: int = DEFAULT_PORT) -> ThreadingHTTPServer:
+def create_server(port: int = DEFAULT_PORT) -> _LocalServer:
     """Bind the UI to 127.0.0.1 only — this is deliberate, do not loosen it."""
-    return ThreadingHTTPServer((_BIND_HOST, int(port)), _Handler)
+    return _LocalServer(int(port))
 
 
 def run_webserver(argv: list[str] | None = None) -> int:
@@ -357,6 +413,9 @@ _PAGE = """<!DOCTYPE html>
   .field-row label[for] { min-width: 90px; }
   .field-row input[type="text"], .field-row select { flex: 1; }
   .field-row input[type="number"] { width: 70px; }
+  .protocol-reference { margin: 8px 0; }
+  .protocol-reference table { margin: 6px 0; text-align: left; }
+  .protocol-reference th, .protocol-reference td { padding-right: 12px; }
   .tree-host { max-height: 560px; overflow: auto; }
   .tree-host-sm { max-height: 260px; overflow: auto; }
   /* XP.css draws +/- via summary:before; hide the browser's native disclosure marker. */
@@ -532,7 +591,7 @@ _PAGE = """<!DOCTYPE html>
             <legend>New audit</legend>
             <div class="field-row">
               <label for="target">Target</label>
-              <input id="target" type="text" placeholder="127.0.0.1 · host · 192.168.1.0/24">
+              <input id="target" type="text" placeholder="127.0.0.1 or hostname">
             </div>
             <div class="field-row">
               <label for="preset">Preset</label>
@@ -546,9 +605,16 @@ _PAGE = """<!DOCTYPE html>
               <label for="ports">Ports</label>
               <input id="ports" type="text" placeholder="optional: 22,8081">
             </div>
+            <details class="protocol-reference">
+              <summary>Supported protocols and preset ports</summary>
+              <table><thead><tr><th>Protocol</th><th>IANA</th><th>Docker research</th></tr></thead>
+                <tbody>__PROTOCOL_ROWS__</tbody>
+              </table>
+              <a href="https://mziqudhd92.github.io/honeypot-auditor/#web-ui" target="_blank" rel="noreferrer">Online UI guide</a>
+            </details>
             <div class="field-row">
               <label for="timeout">Timeout</label>
-              <input id="timeout" type="number" value="3" min="1" max="30" step="0.5">
+              <input id="timeout" type="number" value="3" min="0.5" max="30" step="0.5">
             </div>
             <div class="field-row">
               <input id="deep" type="checkbox">
@@ -964,8 +1030,16 @@ document.getElementById("run").addEventListener("click", () => {
   esc(status, "Probing… this can take up to a few minutes. Probes are non-destructive.");
   setProgress(0, true);
   document.getElementById("run").disabled = true;
-  fetch("/api/audit", { method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(params) })
+  fetch("/api/session", {cache: "no-store"})
+    .then(async response => {
+      if (!response.ok) throw new Error("Could not open the local session (" + response.status + ")");
+      const {token} = await response.json();
+      return fetch("/api/audit", {method: "POST", headers: {
+        "Content-Type": "application/json", "X-Audit-Token": token
+      }, body: JSON.stringify(params)});
+    })
     .then(async r => {
+      if (r.status === 503) throw new Error("Server is busy. Retry in a moment.");
       const data = await r.json();
       if (!r.ok) { esc(status, "Error: " + (data.error || r.status)); return; }
       esc(status, "Done.");
@@ -973,7 +1047,11 @@ document.getElementById("run").addEventListener("click", () => {
       loadHistory();
     })
     .catch(err => esc(status, "Request failed: " + err))
-    .finally(() => { document.getElementById("run").disabled = false; });
+    .finally(() => {
+      document.getElementById("run").disabled = false;
+      const bar = document.getElementById("scorebar");
+      if (!bar.hasAttribute("value")) bar.hidden = true;
+    });
 });
 
 document.getElementById("detailclose").addEventListener("click", closeDetailModal);
