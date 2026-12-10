@@ -28,7 +28,7 @@
 
 Follow the [lab tutorial](docs/tutorials/dd-honeypot-lab-demo/TUTORIAL.md) with Honeypot Auditor v1.4.1. The GIF shows the original v1.0.3 recording.
 
-![dd-honeypot (DataTrap) demo for v1.4.1 (original v1.0.3 recording) — SSH, Telnet, MySQL, Redis, PostgreSQL](docs/tutorials/dd-honeypot-lab-demo/honeypot-auditor-dd-honeypot-demo.gif)
+![dd-honeypot (DataTrap) demo for v1.4.1 — SSH, Telnet, MySQL, Redis, PostgreSQL](docs/tutorials/dd-honeypot-lab-demo/honeypot-auditor-dd-honeypot-demo.gif)
 ```
   "five DataTrap faces on loopback: map the ports, run -v, then --deep.
    Honeyscore 100% — Confirmed Honeypot. same fingerprinter, new decoy."
