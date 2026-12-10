@@ -149,7 +149,12 @@ def test_cli_recognizes_rtsp_and_irc_on_nonstandard_ports(tmp_path, capsys):
             **irc("command"),
             "data": {"command": "PRIVMSG", "params": ["someone", "private message"]},
         },
-        {**irc("login"), "username": "example-user", "password": "example-password"},
+        {
+            **irc("login"),
+            "username": "example-user",
+            # Synthetic credential used to verify that the summary omits it.
+            "password": "example-password",  # pragma: allowlist secret
+        },
     ]
     path = tmp_path / "honeypots.jsonl"
     path.write_bytes(lines(*events).read())
