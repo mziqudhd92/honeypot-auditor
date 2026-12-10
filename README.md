@@ -22,15 +22,15 @@
 
 ```
   ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
-  █  >>> LIVE DEMO · v1.3.0 · DD-HONEYPOT · 5 SERVICES · -v / --deep <<<   █
+  █  >>> LIVE DEMO · v1.4.1 · DD-HONEYPOT · 5 SERVICES · -v / --deep <<<   █
   ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
 ```
 
-![dd-honeypot (DataTrap) demo v1.3.0 — SSH, Telnet, MySQL, Redis, PostgreSQL](docs/tutorials/dd-honeypot-lab-demo/honeypot-auditor-dd-honeypot-demo.gif)
+![dd-honeypot (DataTrap) demo v1.4.1 — SSH, Telnet, MySQL, Redis, PostgreSQL](docs/tutorials/dd-honeypot-lab-demo/honeypot-auditor-dd-honeypot-demo.gif)
 ```
   "five DataTrap faces on loopback: map the ports, run -v, then --deep.
    Honeyscore 100% — Confirmed Honeypot. same fingerprinter, new decoy."
-                        — dd-honeypot lab · v1.3.0 · authorized only
+                        — dd-honeypot lab · v1.4.1 · authorized only
 ```
 
 ```
