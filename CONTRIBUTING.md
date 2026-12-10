@@ -37,6 +37,36 @@ Docker golden tests run separately. With the benchmark Compose fixtures running,
 
 When changing probe or scoring logic, add or update tests and keep `make test-cov` green before opening a PR.
 
+The following replay and fixture instructions apply to the `v1.4.1` release checkout.
+
+The fixture images are pinned by digest. The nginx control must stay clean,
+Cowrie SSH must retain its confirmed verdict, and Dionaea’s HTTP listener
+must retain its inconclusive verdict with evidence of a silent connection.
+When updating a digest, verify the observed outcome before changing the expectation.
+
+`pytest --no-cov tests/test_wire_parser_properties.py` runs the deterministic
+BGP, NFS and SNMP corpus offline, including every truncation of generated
+frames. The child process has a 30-second deadline and an 8 MiB traced Python
+allocation budget.
+
+### RTSP and IRC conformance replays
+
+Run `pytest --no-cov -m replay tests/test_rtsp_irc_conformance.py` to replay
+the stored MediaMTX RTSP and Ergo IRC exchanges. The JSON fixtures include
+both sides of each exchange and the image digest. The tests read the files
+locally and apply no Honeyscore. The live reference captures cover RTSP 1.0
+and untagged IRC. Separate synthetic cases cover malformed framing and RTSP
+2.0 body length.
+
+- RTSP accepts a repeated status when the reply carries the correct request
+  sequence number. It rejects a response reused with the wrong CSeq.
+  [RTSP 1.0, RFC 2326 §12.17](https://www.rfc-editor.org/rfc/rfc2326.html#section-12.17) ·
+  [RTSP 2.0, RFC 7826 §18.20](https://www.rfc-editor.org/rfc/rfc7826.html#section-18.20)
+- IRC accepts an identical PONG for the same token and rejects a PONG with a
+  stale token. Classic messages use CRLF framing and fit in 512 octets.
+  [IRC framing, RFC 2812 §2.3](https://www.rfc-editor.org/rfc/rfc2812.html#section-2.3) ·
+  [Client-facing PONG format](https://modern.ircdocs.horse/#pong-message)
+
 ## Code conventions
 
 - Probes deliberately **contain their own exceptions**: a probe wraps its socket work in

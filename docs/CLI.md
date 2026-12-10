@@ -1,5 +1,7 @@
 # CLI reference
 
+This reference covers [Honeypot Auditor 1.4.1](https://github.com/mziqudhd92/honeypot-auditor/releases/tag/v1.4.1).
+
 The `honeypot-auditor` CLI provides the `wizard`, `serve`, and `check-sig` subcommands.
 
 Inventory: **37** protocol engines · **97** strategy slots · **300** basic
