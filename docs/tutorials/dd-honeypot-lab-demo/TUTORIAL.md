@@ -44,7 +44,7 @@ All commands below assume you start from the **honeypot-auditor repository root*
 Clone the repo if you have not already, then stay at the repo root:
 
 ```bash
-git clone https://github.com/mziqudhd92/honeypot-auditor.git
+git clone --branch v1.4.1 https://github.com/mziqudhd92/honeypot-auditor.git
 cd honeypot-auditor
 ```
 

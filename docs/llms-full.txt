@@ -38,7 +38,7 @@ honeypot-auditor --version
 From source:
 
 ```bash
-git clone https://github.com/mziqudhd92/honeypot-auditor.git
+git clone --branch v1.4.1 https://github.com/mziqudhd92/honeypot-auditor.git
 cd honeypot-auditor
 python3 -m venv .venv && source .venv/bin/activate
 pip install -e ".[full,dev]"
