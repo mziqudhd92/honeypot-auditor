@@ -1,6 +1,6 @@
 # Documentation
 
-Canonical docs for **honeypot-auditor**. Start here when contributing or reviewing.
+Documentation for **Honeypot Auditor 1.4.1**. [Release notes and downloads](https://github.com/mziqudhd92/honeypot-auditor/releases/tag/v1.4.1)
 
 ## Quick links
 

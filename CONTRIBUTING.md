@@ -37,6 +37,8 @@ Docker golden tests run separately. With the benchmark Compose fixtures running,
 
 When changing probe or scoring logic, add or update tests and keep `make test-cov` green before opening a PR.
 
+The following replay and fixture instructions apply to the `v1.4.1` release checkout.
+
 The fixture images are pinned by digest. The nginx control must stay clean,
 Cowrie SSH must retain its confirmed verdict, and Dionaea’s HTTP listener
 must retain its inconclusive verdict with evidence of a silent connection.

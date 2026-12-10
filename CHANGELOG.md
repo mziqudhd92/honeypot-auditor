@@ -6,11 +6,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
-## [1.4.1]
+## [1.4.1] - 2026-12-10
 
 - Remove the `sensor-log` subcommand.
 
-## [1.4.0]
+## [1.4.0] - 2026-12-10
 
 - Add offline RTSP and IRC conformance replays using captured reference replies.
   Check whether RTSP CSeq values and IRC PONG tokens match their requests, and
