@@ -1,4 +1,4 @@
-name: Windows release diagnostic
+name: Windows Server 2022 release verification
 on:
   push:
     branches: [codex/v140-windows-diagnostic]
@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   verify:
-    runs-on: windows-latest
+    runs-on: windows-2022
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -21,4 +21,4 @@ jobs:
         env:
           PYTHONUNBUFFERED: "1"
         run: |
-          uv run --no-sync python -c "import subprocess, sys; subprocess.run([sys.executable, '-m', 'pytest', '-vv', '--no-cov', '-m', 'not integration', '-o', 'faulthandler_timeout=40'], check=True, timeout=225)"
+          uv run --no-sync python -c "import subprocess, sys; subprocess.run([sys.executable, '-m', 'pytest', '-vv', '--capture=no', '--no-cov', '-m', 'not integration', '-o', 'faulthandler_timeout=40'], check=True, timeout=225)"
