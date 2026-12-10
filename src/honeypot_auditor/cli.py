@@ -74,6 +74,7 @@ subcommands:
   wizard               interactive step-by-step audit (saves to local SQLite)
   serve [--port N]     local web UI on 127.0.0.1 only (XP.css, saves to SQLite)
   check-sig PATH       validate a declarative signature pack offline
+  sensor-log PATH      identify observed protocols in local honeypot logs
 
 help:
   -h, --help, /help    show this message and exit (H-AUDITOR figlet header)
@@ -738,6 +739,10 @@ def main(argv: list[str] | None = None) -> int:
 
     configure_paramiko_logging()
     argv = _normalize_argv(argv)
+    if argv and argv[0] == "sensor-log":
+        from honeypot_auditor.sensor_log import run_sensor_log
+
+        return run_sensor_log(argv[1:])
     if argv and argv[0] == "check-sig":
         return run_check_sig(argv[1:])
     if argv and argv[0] == "serve":

@@ -1,7 +1,7 @@
 # CLI reference
 
-Primary entry point: `honeypot-auditor`. Subcommands: `wizard`, `serve`,
-`check-sig` (see [docs hub](README.md)).
+Primary entry point: `honeypot-auditor`. Subcommands include `wizard`, `serve`, `check-sig`, and
+[`sensor-log` for local decoy evidence](DECEPTION-AUDIT.md#identify-protocols-from-sensor-logs).
 
 Inventory: **37** protocol engines · **97** strategy slots · **300** basic
 indicators (including NFS v4+ on TCP/2049). Full matrix:

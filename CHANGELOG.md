@@ -6,6 +6,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+- Added `sensor-log` to identify observed protocols from local Cowrie and OpenCanary JSON Lines exports.
+
 - The local UI lists protocols and ports from the installed presets. Audit requests
   use a per-launch token and same-origin checks. Busy audits return 429 and
   request bodies over 64 KiB return 413. See the [local API example](docs/tutorials/web-ui.md).
