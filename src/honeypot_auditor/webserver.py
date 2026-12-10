@@ -13,7 +13,9 @@ from __future__ import annotations
 
 import json
 import secrets
+import socket
 import threading
+import time
 from html import escape
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -111,6 +113,17 @@ class _LocalServer(ThreadingHTTPServer):
             try:
                 request.settimeout(0.1)
                 request.sendall(b"HTTP/1.0 503 Service Unavailable\r\nContent-Length: 0\r\n\r\n")
+                # Closing with unread input can reset the connection on Windows.
+                # Finish the reply, then drain briefly without allocating a handler.
+                request.shutdown(socket.SHUT_WR)
+                until = time.monotonic() + 0.1
+                remaining = _MAX_BODY + 8192
+                while remaining and (wait := until - time.monotonic()) > 0:
+                    request.settimeout(wait)
+                    chunk = request.recv(min(remaining, 8192))
+                    if not chunk:
+                        break
+                    remaining -= len(chunk)
             except OSError:
                 pass
             finally:
