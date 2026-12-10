@@ -74,14 +74,14 @@ subcommands:
   wizard               interactive step-by-step audit (saves to local SQLite)
   serve [--port N]     local web UI on 127.0.0.1 only (XP.css, saves to SQLite)
   check-sig PATH       validate a declarative signature pack offline
-  sensor-log PATH      identify observed protocols in local honeypot logs
 
 help:
   -h, --help, /help    show this message and exit (H-AUDITOR figlet header)
 """
 
 
-def _normalize_argv(raw: list[str]) -> list[str]:
+def _normalize_argv(argv: list[str] | None) -> list[str]:
+    raw = list(argv) if argv is not None else sys.argv[1:]
     out: list[str] = []
     for arg in raw:
         if arg in ("/help", "/?"):
@@ -732,15 +732,6 @@ async def _run_configured_audit(
 
 
 def main(argv: list[str] | None = None) -> int:
-    argv = list(argv) if argv is not None else sys.argv[1:]
-    if argv and argv[0] == "sensor-log":
-        from honeypot_auditor.sensor_log import run_sensor_log
-
-        sensor_args = argv[1:]
-        if sensor_args in (["/help"], ["/?"]):
-            sensor_args = ["--help"]
-        return run_sensor_log(sensor_args)
-
     # Paramiko Transport threads otherwise dump banner-reset tracebacks to stderr
     # during normal SSH fingerprinting of closed/reset peers.
     from honeypot_auditor.sshutil import configure_paramiko_logging

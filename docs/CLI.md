@@ -1,7 +1,6 @@
 # CLI reference
 
-Primary entry point: `honeypot-auditor`. Subcommands include `wizard`, `serve`, `check-sig`, and
-[`sensor-log` for local decoy evidence](DECEPTION-AUDIT.md#identify-protocols-from-sensor-logs).
+The `honeypot-auditor` CLI provides the `wizard`, `serve`, and `check-sig` subcommands.
 
 Inventory: **37** protocol engines · **97** strategy slots · **300** basic
 indicators (including NFS v4+ on TCP/2049). Full matrix:
@@ -53,18 +52,6 @@ honeypot-auditor wizard
 honeypot-auditor serve [--port 8765]    # 127.0.0.1 only
 honeypot-auditor check-sig path/to/pack.json
 ```
-
-### Read RTSP or IRC sensor logs
-
-```bash
-honeypot-auditor sensor-log ./honeypot.log   # IoT Honeypot RTSP
-honeypot-auditor sensor-log ./irc.jsonl      # qeeqbox IRC
-```
-
-Pass one native JSON Lines file and omit `--sensor` for these two formats.
-Their records identify the listener but carry no sensor ID. The command reads
-the file offline and prints JSON event counts. A single connection can produce
-several events. [Example input and output](DECEPTION-AUDIT.md#rtsp-and-irc-example)
 
 ## Examples
 

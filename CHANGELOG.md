@@ -6,6 +6,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [1.4.1]
+
+- Remove the `sensor-log` subcommand.
+
 ## [1.4.0]
 
 - Add offline RTSP and IRC conformance replays using captured reference replies.
@@ -18,8 +22,6 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 - Validate SNMP BER boundaries and keep raw frames out of TCP and notification
   reports. Restrict Syslog UDP replies to the probed endpoint and skip writes
   to Syslog collectors in safe mode.
-
-- Added `sensor-log` to identify observed protocols from local Cowrie and OpenCanary JSON Lines exports, plus RTSP activity from IoT Honeypot and IRC activity from qeeqbox honeypots.
 
 - The local UI lists protocols and ports from the installed presets. Audit requests
   use a per-launch token and same-origin checks. Busy audits return 429 and

@@ -67,7 +67,7 @@ jobs:
           source_dir=$(mktemp -d)
           tar -xzf "$GITHUB_WORKSPACE"/dist/*.tar.gz -C "$source_dir" --strip-components=1
           "$GITHUB_WORKSPACE/.venv/bin/python" -m pytest --no-cov -q \
-            "$source_dir/tests/test_sensor_log.py::test_documented_rtsp_irc_example_runs_through_cli"
+            "$source_dir/tests/test_rtsp_irc_conformance.py"
           "$GITHUB_WORKSPACE/.venv/bin/python" - <<'PY'
           from importlib.resources import files
 
