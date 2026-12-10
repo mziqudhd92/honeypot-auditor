@@ -54,6 +54,18 @@ honeypot-auditor serve [--port 8765]    # 127.0.0.1 only
 honeypot-auditor check-sig path/to/pack.json
 ```
 
+### Read RTSP or IRC sensor logs
+
+```bash
+honeypot-auditor sensor-log ./honeypot.log   # IoT Honeypot RTSP
+honeypot-auditor sensor-log ./irc.jsonl      # qeeqbox IRC
+```
+
+Pass one native JSON Lines file and omit `--sensor` for these two formats.
+Their records identify the listener but carry no sensor ID. The command reads
+the file offline and prints JSON event counts. A single connection can produce
+several events. [Example input and output](DECEPTION-AUDIT.md#rtsp-and-irc-example)
+
 ## Examples
 
 ```bash

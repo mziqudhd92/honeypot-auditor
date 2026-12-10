@@ -81,8 +81,7 @@ help:
 """
 
 
-def _normalize_argv(argv: list[str] | None) -> list[str]:
-    raw = list(argv) if argv is not None else sys.argv[1:]
+def _normalize_argv(raw: list[str]) -> list[str]:
     out: list[str] = []
     for arg in raw:
         if arg in ("/help", "/?"):
@@ -733,16 +732,21 @@ async def _run_configured_audit(
 
 
 def main(argv: list[str] | None = None) -> int:
+    argv = list(argv) if argv is not None else sys.argv[1:]
+    if argv and argv[0] == "sensor-log":
+        from honeypot_auditor.sensor_log import run_sensor_log
+
+        sensor_args = argv[1:]
+        if sensor_args in (["/help"], ["/?"]):
+            sensor_args = ["--help"]
+        return run_sensor_log(sensor_args)
+
     # Paramiko Transport threads otherwise dump banner-reset tracebacks to stderr
     # during normal SSH fingerprinting of closed/reset peers.
     from honeypot_auditor.sshutil import configure_paramiko_logging
 
     configure_paramiko_logging()
     argv = _normalize_argv(argv)
-    if argv and argv[0] == "sensor-log":
-        from honeypot_auditor.sensor_log import run_sensor_log
-
-        return run_sensor_log(argv[1:])
     if argv and argv[0] == "check-sig":
         return run_check_sig(argv[1:])
     if argv and argv[0] == "serve":

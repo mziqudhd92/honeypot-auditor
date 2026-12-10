@@ -336,6 +336,7 @@ honeypot-auditor --target HOST -p 22 --confirm-authorized --deep</pre>
               <tr><td><code>--preset deception-audit</code></td><td>Blue-team QA preset (both ports + deep)</td></tr>
               <tr><td><code>--format sarif</code></td><td>Export SARIF 2.1.0 for DevSecOps pipelines</td></tr>
               <tr><td><code>check-sig</code></td><td>Validate declarative signature pack offline</td></tr>
+              <tr><td><code>sensor-log PATH</code></td><td>Count events in local honeypot JSON Lines logs, including RTSP from IoT Honeypot and IRC from qeeqbox. <a href="https://github.com/mziqudhd92/honeypot-auditor/blob/main/docs/DECEPTION-AUDIT.md#rtsp-and-irc-example">Example input and output</a></td></tr>
               <tr><td><code>-n</code>, <code>--with-nmap</code></td><td>Run Nmap <code>-sV</code> / NSE phase (slow; off by default)</td></tr>
               <tr><td><code>--shodan-key</code></td><td>Enable Shodan OSINT (or set <code>SHODAN_API_KEY</code>); opt-in — not queried otherwise; skipped on subnet scans</td></tr>
               <tr><td><code>--intel-provider</code></td><td>Explicitly select a named passive-intel plugin; repeatable</td></tr>

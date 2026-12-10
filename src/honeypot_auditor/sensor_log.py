@@ -1,4 +1,4 @@
-"""Offline protocol evidence from an operator's Cowrie or OpenCanary JSONL logs."""
+"""Offline protocol evidence from an operator's honeypot JSONL logs."""
 
 from __future__ import annotations
 
@@ -48,6 +48,13 @@ def _sensor_matches(value: object, sensor: str | None) -> bool:
     return isinstance(value, str) and bool(value.strip()) and (sensor is None or value == sensor)
 
 
+def _valid_log_port(value: object) -> bool:
+    # qeeqbox's JSON formatter serializes integer fields as decimal strings.
+    if isinstance(value, str) and 1 <= len(value) <= 5 and value.isascii() and value.isdecimal():
+        value = int(value)
+    return type(value) is int and 1 <= value <= 65535
+
+
 def _observation(record: Mapping, sensor: str | None) -> tuple[str, str] | None:
     if record.get("eventid") == "cowrie.session.connect":
         protocol = record.get("protocol")
@@ -68,7 +75,39 @@ def _observation(record: Mapping, sensor: str | None) -> tuple[str, str] | None:
         and record["local_time"].strip()
     ):
         return "opencanary", _OPENCANARY_PROTOCOLS[logtype]
+    # These native formats carry no sensor ID. Never attribute an anonymous
+    # record to a named sensor in a mixed export.
+    if (
+        sensor is not None
+        or not isinstance(record.get("timestamp"), str)
+        or not record["timestamp"].strip()
+    ):
+        return None
+    if (
+        record.get("service") == "RTSP"
+        and record.get("event_type") in ("connection", "login_attempt", "scan", "disconnect")
+        and _valid_log_port(record.get("port"))
+        and isinstance(record.get("remote_addr"), str)
+        and record["remote_addr"].strip()
+        and isinstance(record.get("details"), dict)
+    ):
+        return "iot-honeypot", "rtsp"
+    if (
+        record.get("server") in ("irc_server", "irc")
+        and record.get("action") in ("connection", "command", "login")
+        and _valid_log_port(record.get("src_port"))
+        and _valid_log_port(record.get("dest_port"))
+        and isinstance(record.get("src_ip"), str)
+        and record["src_ip"].strip()
+        and isinstance(record.get("dest_ip"), str)
+        and record["dest_ip"].strip()
+    ):
+        return "qeeqbox-honeypots", "irc"
     return None
+
+
+def _reject_nonfinite(value: str) -> None:
+    raise ValueError(f"{value} is not a JSON number")
 
 
 def summarize(stream: BinaryIO, *, sensor: str | None = None) -> dict:
@@ -77,10 +116,10 @@ def summarize(stream: BinaryIO, *, sensor: str | None = None) -> dict:
     for number, raw in enumerate(iter(lambda: stream.readline(_MAX_LINE_BYTES + 1), b""), start=1):
         if len(raw) > _MAX_LINE_BYTES:
             raise ValueError(f"line {number} exceeds 1 MiB")
-        if not raw.strip():
+        if not raw.strip(b" \t\r\n"):
             continue
         try:
-            record = json.loads(raw.decode("utf-8"))
+            record = json.loads(raw.decode("utf-8"), parse_constant=_reject_nonfinite)
         except (ValueError, RecursionError) as exc:
             raise ValueError(f"line {number} contains invalid UTF-8 JSON") from exc
         if not isinstance(record, dict):
@@ -102,7 +141,7 @@ def summarize(stream: BinaryIO, *, sensor: str | None = None) -> dict:
 def run_sensor_log(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(
         prog="honeypot-auditor sensor-log",
-        description="Summarize protocol evidence in a local Cowrie or OpenCanary JSONL file.",
+        description="Summarize protocol evidence in local Cowrie, OpenCanary, IoT Honeypot (RTSP), or qeeqbox (IRC) JSONL logs.",
     )
     parser.add_argument("path", type=Path, help="UTF-8 JSON Lines exported by your sensor")
     parser.add_argument("--sensor", help="select an exact Cowrie sensor or OpenCanary node_id")

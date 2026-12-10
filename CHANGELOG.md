@@ -6,7 +6,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
-- Added `sensor-log` to identify observed protocols from local Cowrie and OpenCanary JSON Lines exports.
+- Added `sensor-log` to identify observed protocols from local Cowrie and OpenCanary JSON Lines exports, plus RTSP activity from IoT Honeypot and IRC activity from qeeqbox honeypots.
 
 - The local UI lists protocols and ports from the installed presets. Audit requests
   use a per-launch token and same-origin checks. Busy audits return 429 and

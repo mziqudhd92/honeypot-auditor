@@ -167,6 +167,11 @@ honeypot-auditor serve            # → http://127.0.0.1:8337
 honeypot-auditor serve --port 9000
 ```
 
+To check activity on your own RTSP or IRC decoy, run
+`honeypot-auditor sensor-log ./events.jsonl` on the sensor’s JSON Lines export.
+It reports event counts for IoT Honeypot’s RTSP listener and qeeqbox’s IRC listener.
+[Supported log formats and example output](docs/DECEPTION-AUDIT.md#rtsp-and-irc-example)
+
 Both wizard and web UI persist every finished audit to a local SQLite database
 (`~/.honeypot-auditor/audits.db`, override with `HONEYPOT_AUDITOR_DB`). The web
 UI never listens on a public interface: the server binds `127.0.0.1`, rejects
@@ -280,6 +285,7 @@ fire alone on multi-lure research stacks.
   --format json|sarif|html|csv|markdown  report format (default json; markdown → .md)
   --output-nmap-exclude path append IP when Honeyscore >= 60
   check-sig PATH             validate declarative signature pack offline
+  sensor-log PATH            count protocol events in local honeypot logs
   --timeout SECS             socket timeout (default 3)
 ```
 
