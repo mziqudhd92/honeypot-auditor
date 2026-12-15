@@ -432,4 +432,6 @@ THREAT_LEVELS = {
     "inconclusive": "Inconclusive",
     # Fired tells below Suspected must never read as "Likely Real Host".
     "anomalies": "Inconclusive (Low-confidence anomalies detected)",
+    # Every strategy skipped because the port never spoke the protocol (e.g. not RESP).
+    "not_detected": "Service not detected",
 }

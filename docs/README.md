@@ -1,6 +1,6 @@
 # Documentation
 
-Documentation for **Honeypot Auditor 1.4.1**. [Release notes and downloads](https://github.com/mziqudhd92/honeypot-auditor/releases/tag/v1.4.1)
+Documentation for **Honeypot Auditor 1.5.0**. [Release notes and downloads](https://github.com/mziqudhd92/honeypot-auditor/releases/tag/v1.5.0)
 
 ## Quick links
 
@@ -21,7 +21,7 @@ Site: https://mziqudhd92.github.io/honeypot-auditor/
 | Metric | Value | Source of truth |
 |--------|------:|-----------------|
 | Protocol engines | **37** | `PROBE_BY_PROTOCOL` / `PROTOCOL_STRATEGIES` |
-| Active strategy axes | **97** | Non-empty strings in `PROTOCOL_STRATEGIES` |
+| Active strategy axes | **111** | Non-empty strings in `PROTOCOL_STRATEGIES` |
 | Basic scored indicators | **300** | Engine table **298** + 2 C2 HTTP tells ([`strategies/`](strategies/), [`c2-decoy/`](strategies/c2-decoy/)) |
 | Deep-mode indicators | **27** `deep.*` | [`DEEP.md`](DEEP.md) / `probes/deep/` (+ related `tls.*`) |
 | Report formats | `json` · `sarif` · `html` · `csv` · `markdown` · `stix` · `misp` | `--format` / [`EXPORTS.md`](EXPORTS.md) |

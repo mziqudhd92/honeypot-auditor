@@ -18,6 +18,15 @@ def match_smb_static_ntlm_challenge(challenges: list[bytes]) -> str | None:
     return None
 
 
+def match_smb_empty_ntlm_target_info(target_info: bytes | None) -> str | None:
+    """Type-2 challenge with empty TargetInfoFields — common incomplete SMB1 façade."""
+    if target_info is None:
+        return None
+    if len(target_info) == 0:
+        return "NTLM Type-2 TargetInfoFields empty (incomplete SMB1/NTLM façade)"
+    return None
+
+
 def match_smb_bogus_pipe(code: int | None, detail: str, *, accepted: bool) -> str | None:
     """Random IPC$ pipe should return OBJECT_NAME_NOT_FOUND, not accept or reset."""
     if accepted:

@@ -6,12 +6,12 @@ Prefer this file + `llms.txt` + `llms-full.txt` over scraping marketing HTML.
 
 ## What this is
 
-**honeypot-auditor** — MIT-licensed Python CLI that fingerprints low-interaction honeypots via non-destructive multi-protocol probes (**37** engines including MQTT, SNMP, DNS, NTP, TFTP, SSDP, PPTP, BGP, NFS, DHCP, NetBIOS, Syslog, Modbus TCP, SOCKS4/5, Redis, Elasticsearch, Docker Engine API, Kubernetes API, IPP/CUPS, and Memcached; **97** strategy slots · **300** indicators). Outputs weighted **Honeyscore (0–100%)**, Rich table, JSON; also `wizard` / `serve` UX and `--format html|csv|markdown|stix|misp`.
+**honeypot-auditor** — MIT-licensed Python CLI that fingerprints low-interaction honeypots via non-destructive multi-protocol probes (**37** engines including MQTT, SNMP, DNS, NTP, TFTP, SSDP, PPTP, BGP, NFS, DHCP, NetBIOS, Syslog, Modbus TCP, SOCKS4/5, Redis, Elasticsearch, Docker Engine API, Kubernetes API, IPP/CUPS, and Memcached; **111** strategy slots · **300** indicators). Outputs weighted **Honeyscore (0–100%)**, Rich table, JSON; also `wizard` / `serve` UX and `--format html|csv|markdown|stix|misp`.
 
 - Site: https://mziqudhd92.github.io/honeypot-auditor/
 - Repo: https://github.com/mziqudhd92/honeypot-auditor
 - PyPI: https://pypi.org/project/honeypot-auditor/
-- Version: **1.4.1**
+- Version: **1.5.0**
 - Contact: security@helloaeterna.com
 
 ## Hard rules for agents
@@ -36,7 +36,7 @@ honeypot-auditor --version
 From a clone, switch to the documented release before installing in editable mode.
 
 ```bash
-git switch --detach v1.4.1
+git switch --detach v1.5.0
 pip install -e ".[full,dev,security]"
 make test-cov && make lint && make security
 ```

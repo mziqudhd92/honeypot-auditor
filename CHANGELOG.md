@@ -6,6 +6,22 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-15
+
+### Fixed
+
+- FTP auth walk always tries a random credential after anonymous, so Dionaea-style
+  faces that accept anonymous no longer short-circuit before the arbitrary-auth hit.
+- SMB login falls back to `login_standard` when NTLMv2 fails on Type-2 challenges
+  with empty TargetInfoFields (common incomplete SMB1 façades such as Dionaea).
+- Non-RESP Redis (and other empty/unrecognized publishes) report threat level
+  **Service not detected** instead of a low honeyscore.
+
+### Changed
+
+- Docs inventory corrected to **37** engines · **111** strategy slots · **300**
+  indicators across README, Pages, scoring, agents/llms briefs, and strategy hubs.
+
 ## [1.4.1] - 2026-12-10
 
 - Remove the `sensor-log` subcommand.

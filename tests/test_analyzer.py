@@ -103,6 +103,43 @@ def test_all_skipped_inconclusive():
     assert report.score == 0.0
 
 
+def test_non_resp_redis_port_is_service_not_detected():
+    """Empty / wrong-protocol Redis ports are absences, not weak honeypot finds."""
+    inds = [
+        Indicator(
+            id="redis.arbitrary_auth",
+            title="Redis AUTH accepts arbitrary credentials",
+            category="arbitrary_auth",
+            triggered=False,
+            skipped=True,
+            skip_reason="not a Redis RESP speaker",
+            protocol="redis",
+        ),
+        Indicator(
+            id="redis.ping_stub",
+            title="Redis PING stub",
+            category="static_signature",
+            triggered=False,
+            skipped=True,
+            skip_reason="not a Redis RESP speaker",
+            protocol="redis",
+        ),
+    ]
+    assert threat_level(0.0, inds) == "Service not detected"
+    report = build_report(
+        target="127.0.0.1",
+        resolved_ip="127.0.0.1",
+        ports={"redis": [26380]},
+        indicators=inds,
+        notes=[],
+        started_at="",
+        finished_at="",
+    )
+    assert report.threat_level == "Service not detected"
+    assert report.score == 0.0
+    assert "not detected" in (report.tactical_rationale or "").lower()
+
+
 def test_multi_user_arbitrary_auth_scores_100():
     inds = [
         Indicator(

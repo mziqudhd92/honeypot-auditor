@@ -411,28 +411,83 @@ def _ftp_close(ftp: Any) -> None:
 def _ftp_walk_auth(
     ftplib: Any, host: str, port: int, ftp: Any, welcome: str
 ) -> tuple[Any, str, bool, str, str, str, str, str]:
-    """Anonymous, then random, then a short stock decoy list (test with empty password, …)."""
+    """Anonymous, then always random (any-password), then stock decoy lures.
+
+    Many FTP façades (e.g. Dionaea) accept both anonymous *and* arbitrary
+    credentials. Stopping at the first anonymous success hid the any-password
+    tell, so random is always attempted afterward on a fresh control channel.
+    """
     rand_user, rand_pass = random_creds()
-    attempts: list[tuple[str, str, str]] = [
-        ("anonymous", "anonymous", "guest@"),
-        ("random", rand_user, rand_pass),
-        *(("lure", u, p) for u, p in FTP_LURE_ACCOUNTS),
-    ]
     user_blob = ""
     # This is a protocol response transcript, not a credential.
     pass_blob = ""  # nosec B105
-    for kind, user, password in attempts:
+    anonymous_ok = False
+
+    def _append(user_resp: str, pass_resp: str) -> None:
+        nonlocal user_blob, pass_blob
+        user_blob = f"{user_blob}\n{user_resp}".strip()
+        pass_blob = f"{pass_blob}\n{pass_resp}".strip()
+
+    def _fresh() -> Any:
+        nonlocal ftp, welcome
+        if ftp is not None:
+            _ftp_close(ftp)
+            ftp = None
+        ftp, w = _ftp_open(ftplib, host, port)
+        welcome = welcome or w
+        return ftp
+
+    def _ensure() -> Any:
+        nonlocal ftp, welcome
         if ftp is None:
             ftp, w = _ftp_open(ftplib, host, port)
             welcome = welcome or w
-        user_resp, pass_resp, ok = _ftp_try_login(ftp, user, password)
-        user_blob = f"{user_blob}\n{user_resp}".strip()
-        pass_blob = f"{pass_blob}\n{pass_resp}".strip()
+        return ftp
+
+    # 1) Anonymous — record evidence, but do not treat success as final.
+    _ensure()
+    user_resp, pass_resp, ok = _ftp_try_login(ftp, "anonymous", "guest@")
+    _append(user_resp, pass_resp)
+    if ok:
+        anonymous_ok = True
+        _fresh()
+    elif _ftp_session_dead(user_resp, pass_resp):
+        _ftp_close(ftp)
+        ftp = None
+
+    # 2) Random credentials — any-password façades must score here even when
+    # anonymous also worked.
+    _ensure()
+    user_resp, pass_resp, ok = _ftp_try_login(ftp, rand_user, rand_pass)
+    _append(user_resp, pass_resp)
+    if ok:
+        return ftp, welcome, True, "random", rand_user, rand_pass, user_blob, pass_blob
+    if _ftp_session_dead(user_resp, pass_resp):
+        _ftp_close(ftp)
+        ftp = None
+
+    # 3) Anonymous-only open FTP (real-ish) — re-login for the rest of the probe.
+    if anonymous_ok:
+        _fresh()
+        user_resp, pass_resp, ok = _ftp_try_login(ftp, "anonymous", "guest@")
+        _append(user_resp, pass_resp)
         if ok:
-            return ftp, welcome, True, kind, user, password, user_blob, pass_blob
+            return ftp, welcome, True, "anonymous", "anonymous", "guest@", user_blob, pass_blob
         if _ftp_session_dead(user_resp, pass_resp):
             _ftp_close(ftp)
             ftp = None
+
+    # 4) Stock decoy accounts (only when anonymous + random both failed).
+    for user, password in FTP_LURE_ACCOUNTS:
+        _ensure()
+        user_resp, pass_resp, ok = _ftp_try_login(ftp, user, password)
+        _append(user_resp, pass_resp)
+        if ok:
+            return ftp, welcome, True, "lure", user, password, user_blob, pass_blob
+        if _ftp_session_dead(user_resp, pass_resp):
+            _ftp_close(ftp)
+            ftp = None
+
     return ftp, welcome, False, "", "", "", user_blob, pass_blob
 
 

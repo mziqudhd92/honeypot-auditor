@@ -7,6 +7,7 @@ from honeypot_auditor.config import (
     STATUS_BAD_NETWORK_NAME,
     STATUS_OBJECT_NAME_NOT_FOUND,
     match_smb_bogus_pipe,
+    match_smb_empty_ntlm_target_info,
     match_smb_ghost_share,
     match_smb_negotiate_deficit,
     match_smb_static_ntlm_challenge,
@@ -17,6 +18,12 @@ from honeypot_auditor.config import (
 def test_match_smb_static_ntlm_challenge():
     assert match_smb_static_ntlm_challenge([b"\xaa" * 8, b"\xaa" * 8])
     assert match_smb_static_ntlm_challenge([b"\xaa" * 8, b"\xbb" * 8]) is None
+
+
+def test_match_smb_empty_ntlm_target_info():
+    assert match_smb_empty_ntlm_target_info(b"")
+    assert match_smb_empty_ntlm_target_info(None) is None
+    assert match_smb_empty_ntlm_target_info(b"\x00\x00") is None
 
 
 def test_match_smb_bogus_pipe():

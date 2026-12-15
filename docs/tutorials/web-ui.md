@@ -28,10 +28,10 @@ pip install "honeypot-auditor[full]"
 honeypot-auditor --version   # check which release is installed
 ```
 
-To run this guide from a git checkout, switch to `v1.4.1` before installing.
+To run this guide from a git checkout, switch to `v1.5.0` before installing.
 
 ```bash
-git switch --detach v1.4.1
+git switch --detach v1.5.0
 pip install -e ".[full]"
 ```
 

@@ -57,7 +57,9 @@ def test_ftp_reconnect_failure_still_returns_banner():
     assert persist.triggered
     assert banner.triggered
     assert not lure.triggered
-    assert not auth.triggered
+    # DiskStation-style façade accepts anonymous *and* random → any-password tell.
+    assert auth.triggered
+    assert "random" in auth.detail
     assert bounce.triggered or not bounce.skipped
     assert not desert.triggered
 
@@ -167,6 +169,96 @@ def test_ftp_stock_test_account_pasv_mismatch_and_broken_quit():
     assert by_id["ftp.banner"].triggered
     assert by_id["ftp.bounce"].triggered
     assert not by_id["ftp.desert"].triggered
+
+
+def test_ftp_anonymous_plus_random_scores_arbitrary_auth():
+    """Dionaea-like: anonymous OK must not hide a subsequent any-password accept."""
+    mock_ftplib = MagicMock()
+    state = {"n": 0}
+
+    def new_session() -> MagicMock:
+        session = MagicMock()
+        session.getwelcome.return_value = "220 DiskStation FTP server ready."
+
+        def sendcmd(cmd: str) -> str:
+            if cmd.startswith("USER"):
+                return "331 Password required"
+            if cmd.startswith("PASS"):
+                return "230 Login successful."
+            if cmd.startswith("PASV"):
+                return "227 Entering Passive Mode (172,18,0,4,1,2)."
+            if cmd.startswith("SYST"):
+                return "215 UNIX Type: L8"
+            if cmd.startswith("PORT"):
+                raise OSError("500 Illegal PORT command")
+            if cmd.startswith("FEAT"):
+                return "211 End"
+            if cmd.startswith("STOR") or cmd.startswith("TYPE"):
+                return "200 OK"
+            raise OSError("550 failed")
+
+        session.sendcmd.side_effect = sendcmd
+        session.storbinary.side_effect = TimeoutError("timed out")
+        session.voidcmd.side_effect = lambda cmd: "200 OK" if cmd.startswith("TYPE") else "221 Bye"
+        return session
+
+    def ftp_factory() -> MagicMock:
+        state["n"] += 1
+        return new_session()
+
+    mock_ftplib.FTP.side_effect = ftp_factory
+
+    with patch.object(ftp, "optional_import", return_value=mock_ftplib):
+        inds = ftp.probe_ftp("127.0.0.1", 22121)
+
+    by_id = {i.id: i for i in inds}
+    assert by_id["ftp.arbitrary_auth"].triggered
+    assert "random" in by_id["ftp.arbitrary_auth"].detail
+    assert by_id["ftp.banner"].triggered
+    assert state["n"] >= 2  # anonymous session closed; random on a fresh channel
+
+
+def test_ftp_anonymous_only_does_not_score_arbitrary_auth():
+    """Open anonymous FTP without any-password must stay clear on arbitrary_auth."""
+    mock_ftplib = MagicMock()
+
+    def sendcmd(cmd: str) -> str:
+        if cmd.startswith("USER"):
+            user = cmd.split(maxsplit=1)[1]
+            if user.lower() == "anonymous":
+                return "331 Guest login ok"
+            return "331 Password required"
+        if cmd.startswith("PASS"):
+            # Only anonymous/guest@ style succeeds; random fails.
+            if "guest@" in cmd or cmd == "PASS guest@":
+                return "230 Guest login ok"
+            raise OSError("530 Login incorrect.")
+        if cmd.startswith("PASV"):
+            return "227 Entering Passive Mode (127,0,0,1,0,20)."
+        if cmd.startswith("SYST"):
+            return "215 UNIX Type: L8"
+        if cmd.startswith("PORT"):
+            raise OSError("500 Illegal PORT")
+        if cmd.startswith("FEAT"):
+            return "211 End"
+        return "200 OK"
+
+    def new_session() -> MagicMock:
+        session = MagicMock()
+        session.getwelcome.return_value = "220 FTP Server ready."
+        session.sendcmd.side_effect = sendcmd
+        session.storbinary.side_effect = OSError("permission denied")
+        session.voidcmd.return_value = "221 Goodbye."
+        return session
+
+    mock_ftplib.FTP.side_effect = lambda: new_session()
+
+    with patch.object(ftp, "optional_import", return_value=mock_ftplib):
+        inds = ftp.probe_ftp("127.0.0.1", 21)
+
+    by_id = {i.id: i for i in inds}
+    assert not by_id["ftp.arbitrary_auth"].triggered
+    assert "anonymous login accepted" in by_id["ftp.arbitrary_auth"].detail
 
 
 def test_ftp_feat_lie_and_quit_zombie_matchers():

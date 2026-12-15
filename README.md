@@ -1,6 +1,6 @@
 ```
 .______________________________________________________________________________.
-|  :: H-AUDITOR :: v1.4.1 :: "DIALING IN... CARRIER DETECTED" ::                |
+|  :: H-AUDITOR :: v1.5.0 :: "DIALING IN... CARRIER DETECTED" ::                |
 |------------------------------------------------------------------------------|
 |  "warez? nah. headers. we trade banners, not bins."                          |
 |  "if it answers any password, it ain't production — it's a lure."            |
@@ -22,17 +22,17 @@
 
 ```
   ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
-  █  >>> LIVE DEMO · v1.4.1 · DD-HONEYPOT · 5 SERVICES · -v / --deep <<<   █
+  █  >>> LIVE DEMO · v1.5.0 · DD-HONEYPOT · 5 SERVICES · -v / --deep <<<   █
   ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
 ```
 
-Follow the [lab tutorial](docs/tutorials/dd-honeypot-lab-demo/TUTORIAL.md) with Honeypot Auditor v1.4.1. The GIF shows the original v1.0.3 recording.
+Follow the [lab tutorial](docs/tutorials/dd-honeypot-lab-demo/TUTORIAL.md) with Honeypot Auditor v1.5.0. The GIF shows the original v1.0.3 recording.
 
-![dd-honeypot (DataTrap) demo for v1.4.1 (original v1.0.3 recording) — SSH, Telnet, MySQL, Redis, PostgreSQL](docs/tutorials/dd-honeypot-lab-demo/honeypot-auditor-dd-honeypot-demo.gif)
+![dd-honeypot (DataTrap) demo for v1.5.0 (original v1.0.3 recording) — SSH, Telnet, MySQL, Redis, PostgreSQL](docs/tutorials/dd-honeypot-lab-demo/honeypot-auditor-dd-honeypot-demo.gif)
 ```
   "five DataTrap faces on loopback: map the ports, run -v, then --deep.
    Honeyscore 100% — Confirmed Honeypot. same fingerprinter, new decoy."
-                        — dd-honeypot lab · v1.4.1 · authorized only
+                        — dd-honeypot lab · v1.5.0 · authorized only
 ```
 
 ```
@@ -121,7 +121,7 @@ honeypot-auditor --target 127.0.0.1
 ```
   ┌─ DEVELOPERS · from source ───────────────────────────────────────────────┐
   │  git clone https://github.com/mziqudhd92/honeypot-auditor.git            │
-  │  cd honeypot-auditor && git switch --detach v1.4.1                       │
+  │  cd honeypot-auditor && git switch --detach v1.5.0                       │
   │  python3 -m venv .venv && source .venv/bin/activate                      │
   │  pip install -e ".[full,dev,security]"                                   │
   │  make test-cov && make lint && make security                             │
@@ -241,7 +241,7 @@ score/scoped formulas, fidelity, and the per-protocol matrix. See [`docs/SCORING
 ```
 
 The protocol table’s **Strategies** column counts active basic axes per face (up to
-**3**; **97** slots total). **Indicators** is the number of scored tells in that
+**3**; **111** slots total). **Indicators** is the number of scored tells in that
 engine (**300** basic protocol tells; `--deep` adds 27 `deep.*` — see [`docs/DEEP.md`](docs/DEEP.md)). Shodan and co-tenancy are host-level. Co-tenancy will not
 fire alone on multi-lure research stacks.
 
@@ -401,6 +401,6 @@ Vuln reports → [SECURITY.md](SECURITY.md)
 
 ```
 .------------------------------------------------------------------------------.
-|  h0n3yp0t 4ud1t0r · v1.4.1 · spread headers not malware · EOF · NO CARRIER   |
+|  h0n3yp0t 4ud1t0r · v1.5.0 · spread headers not malware · EOF · NO CARRIER   |
 '------------------------------------------------------------------------------'
 ```

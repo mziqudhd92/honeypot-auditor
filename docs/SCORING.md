@@ -15,7 +15,7 @@ Basic category weights (from `config.WEIGHTS`):
 Deep mode adds (`DEEP_WEIGHTS`): behavior 18%, coherence 15%, stack_fingerprint 12%, proto_conformance 12%, temporal 10%.
 
 **Counts:** basic protocol engines ship **300** scored indicators (**298** in the
-per-engine table + 2 C2-class HTTP tells; **97** active axes across **37**
+per-engine table + 2 C2-class HTTP tells; **111** active axes across **37**
 protocols). `--deep` adds **27** `deep.*` IDs — full inventory in
 [`DEEP.md`](DEEP.md). Passive intel / Nmap / corroboration / honeytoken tells are
 separate (see host-level table in DEEP.md).
