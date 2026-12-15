@@ -71,20 +71,24 @@ def _run_audit(params: dict[str, Any]) -> dict[str, Any]:
         raise ValueError("timeout must be between 0.5 and 30 seconds")
     ports = str(params.get("ports", "")).strip()
     deep = params.get("deep", False)
+    safe_mode = params.get("safe_mode", False)
     confirm = params.get("confirm_authorized", False)
-    if not isinstance(deep, bool) or not isinstance(confirm, bool):
-        raise ValueError("deep and confirm_authorized must be JSON booleans")
+    if not isinstance(deep, bool) or not isinstance(safe_mode, bool) or not isinstance(
+        confirm, bool
+    ):
+        raise ValueError("deep, safe_mode, and confirm_authorized must be JSON booleans")
 
     auditor = Auditor(
         target=target,
         preset=preset,
         extra_ports=[ports] if ports else [],
         timeout=timeout,
-        deep=deep,
+        deep=deep and not safe_mode,
+        safe_mode=safe_mode,
         confirm_authorized=confirm,
     )
     report = auditor.run()
-    audit_id = storage.save_report(report, deep=deep)
+    audit_id = storage.save_report(report, deep=deep and not safe_mode)
     payload = report_payload(report)
     payload["audit_id"] = audit_id
     return payload
@@ -634,6 +638,10 @@ _PAGE = """<!DOCTYPE html>
               <label for="deep">Deep probes</label>
             </div>
             <div class="field-row">
+              <input id="safe_mode" type="checkbox">
+              <label for="safe_mode">Safe mode (handshake-only; no auth / writes)</label>
+            </div>
+            <div class="field-row">
               <input id="authorized" type="checkbox">
               <label for="authorized">Target is public &amp; I am authorized</label>
             </div>
@@ -1037,6 +1045,7 @@ document.getElementById("run").addEventListener("click", () => {
     ports: document.getElementById("ports").value,
     timeout: parseFloat(document.getElementById("timeout").value || "3"),
     deep: document.getElementById("deep").checked,
+    safe_mode: document.getElementById("safe_mode").checked,
     confirm_authorized: document.getElementById("authorized").checked,
   };
   if (!params.target.trim()) { esc(status, "Enter a target first."); return; }

@@ -12,7 +12,7 @@ import struct
 from honeypot_auditor.config import match_postgres_auth_c_blob, match_postgres_cleartext_only
 from honeypot_auditor.models import Indicator
 from honeypot_auditor.netutil import closed_reason, tcp_roundtrips
-from honeypot_auditor.probes.common import random_creds, skip_suite
+from honeypot_auditor.probes.common import is_safe_mode, random_creds, skip_suite
 
 _POSTGRES_SKIP = (
     (
@@ -45,10 +45,14 @@ def _pg_password(password: str) -> bytes:
 
 def probe_postgres(host: str, port: int) -> list[Indicator]:
     user, password = random_creds()
+    safe = is_safe_mode()
+    payloads = [_SSL_REQUEST, _pg_startup(user)]
+    if not safe:
+        payloads.append(_pg_password(password))
     replies, err = tcp_roundtrips(
         host,
         port,
-        [_SSL_REQUEST, _pg_startup(user), _pg_password(password)],
+        payloads,
         recv_first=False,
     )
     if err and not replies:
@@ -63,6 +67,29 @@ def probe_postgres(host: str, port: int) -> list[Indicator]:
         return skip_suite(_POSTGRES_SKIP, "not a Postgres speaker", protocol="postgres", error=err)
 
     clear_hit = match_postgres_cleartext_only(ssl_reply, auth_reply)
+    if safe:
+        reason = "safe-mode: handshake-only probe"
+        return [
+            Indicator(
+                id="postgres.cleartext",
+                title="Postgres offers only cleartext password after SSL reject",
+                category="static_signature",
+                triggered=bool(clear_hit),
+                skipped=not ssl_reply and not auth_reply,
+                skip_reason=""
+                if ssl_reply or auth_reply
+                else (closed_reason(err) if err else "no reply"),
+                protocol="postgres",
+                detail=clear_hit or f"ssl={ssl_reply[:20]!r} auth={auth_reply[:40]!r}",
+                evidence=(ssl_reply + auth_reply)[:200].hex(),
+            ),
+            *skip_suite(
+                (("postgres.auth_blob", "Postgres FATAL auth fail freezes auth.c:326", "state_nonpersist"),),
+                reason,
+                protocol="postgres",
+            ),
+        ]
+
     blob_hit = match_postgres_auth_c_blob(fail_reply)
 
     return [

@@ -35,6 +35,7 @@ name registration/conflict packets.
 
 | Port | Mode |
 |------|------|
-| 137/udp | NBNS name service (also 138/udp datagram, not probed) |
-| 139/tcp | NetBIOS session service (SSN) |
-| 1137/udp, 1139/tcp | Lab |
+| 137/udp | NBNS name service (IANA preset; also 138/udp datagram, not probed) |
+| 139/tcp | NetBIOS session service — use `-p 139` (not in default preset; not SMB) |
+| 1139/tcp | Lab session service (`docker-research` / `both`) |
+| 1137/udp | Lab NBNS (optional via `-p`; pairs with IANA 137) |

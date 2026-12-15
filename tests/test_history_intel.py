@@ -106,13 +106,54 @@ def test_today_protocol_ports_map_by_port_not_product():
         (162, "snmp"),
         (1161, "snmp"),
         (1162, "snmp"),
+        (2375, "docker"),
+        (12375, "docker"),
+        (6443, "kubernetes"),
+        (16443, "kubernetes"),
+        (631, "ipp"),
+        (1631, "ipp"),
+        (11211, "memcached"),
+        (21211, "memcached"),
+        (123, "ntp"),
+        (1123, "ntp"),
+        (69, "tftp"),
+        (1069, "tftp"),
+        (1900, "ssdp"),
+        (11900, "ssdp"),
+        (1723, "pptp"),
+        (11723, "pptp"),
+        (67, "dhcp"),
+        (1067, "dhcp"),
+        (137, "netbios"),
+        (139, "netbios"),
+        (1139, "netbios"),
+        (9418, "git"),
+        (5060, "sip"),
+        (1445, "smb"),
+        (2222, "ssh"),
+        (8081, "web"),
+        (3128, "web"),
     ):
         assert PORT_FAMILY[port] == family
         assert port_family(port, product="") == family
-    assert {"bgp", "nfs", "syslog"} <= LEGACY_DB_ICS_FAMILIES
+    assert {"bgp", "nfs", "syslog", "docker", "kubernetes", "memcached"} <= LEGACY_DB_ICS_FAMILIES
     # Port wins even when product is empty / unrelated — no signature protocol ID.
     assert port_family(2049, product="Apache") == "nfs"
     assert port_family(1179, product="OpenSSH") == "bgp"
+
+
+def test_both_preset_ports_have_port_family():
+    """No preset face should fall through to history 'other'."""
+    from honeypot_auditor.config.history_families import PORT_FAMILY
+    from honeypot_auditor.config.ports import probe_port_map
+
+    missing = [
+        port
+        for ports in probe_port_map("both").values()
+        for port in ports
+        if port not in PORT_FAMILY
+    ]
+    assert missing == []
 
 
 def test_sudden_buffet_counts_bgp_nfs_syslog_families():

@@ -22,6 +22,12 @@ TCP/5432. Fingerprints SSLRequest→`N` then cleartext-only auth and frozen
 
 Startup / SSLRequest / auth probe only. Never runs SQL.
 
+## Safe mode
+
+`--safe-mode` / `safe_mode`: SSLRequest + startup handshake only
+(`postgres.cleartext`). Skips the cleartext password payload and
+`postgres.auth_blob`.
+
 ## Ports
 
 | Port | Mode |

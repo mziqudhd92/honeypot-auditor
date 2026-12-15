@@ -5,6 +5,9 @@ from __future__ import annotations
 import ipaddress
 import re
 import socket
+import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
 from urllib.parse import urlparse
 
 from honeypot_auditor.settings import (
@@ -12,6 +15,10 @@ from honeypot_auditor.settings import (
     effective_proxy_url,
 )
 from honeypot_auditor.transport import bounded_probe_timeout
+
+_IMPACKET_PROXY_TLS = threading.local()
+_IMPACKET_PROXY_INSTALLED = False
+_IMPACKET_PROXY_LOCK = threading.Lock()
 
 _PROXY_SCHEME = re.compile(r"^socks5h?://", re.I)
 
@@ -149,3 +156,42 @@ def require_pysocks() -> None:
         raise ImportError(
             "PySocks required for --proxy (pip install 'honeypot-auditor[full]')"
         ) from exc
+
+
+def _install_impacket_proxy_hook() -> None:
+    """Patch NetBIOSTCPSession once so SOCKS applies when the thread-local flag is set."""
+    global _IMPACKET_PROXY_INSTALLED
+    with _IMPACKET_PROXY_LOCK:
+        if _IMPACKET_PROXY_INSTALLED:
+            return
+        from impacket import nmb
+
+        orig = nmb.NetBIOSTCPSession._setup_connection
+
+        def _setup(self, peer, timeout=None):  # noqa: ANN001
+            if getattr(_IMPACKET_PROXY_TLS, "enabled", False):
+                to = float(timeout) if timeout is not None else 60.0
+                return create_connection(peer[0], int(peer[1]), to)
+            return orig(self, peer, timeout)
+
+        nmb.NetBIOSTCPSession._setup_connection = _setup  # type: ignore[method-assign]
+        _IMPACKET_PROXY_INSTALLED = True
+
+
+@contextmanager
+def impacket_via_proxy() -> Iterator[None]:
+    """Route impacket NetBIOS/SMB TCP connects through SOCKS when a proxy is set.
+
+    Thread-local: concurrent probes without a proxy are unaffected. Installs a
+    one-time patch on ``NetBIOSTCPSession._setup_connection``.
+    """
+    if not effective_proxy_url():
+        yield
+        return
+    _install_impacket_proxy_hook()
+    prior = getattr(_IMPACKET_PROXY_TLS, "enabled", False)
+    _IMPACKET_PROXY_TLS.enabled = True
+    try:
+        yield
+    finally:
+        _IMPACKET_PROXY_TLS.enabled = prior

@@ -12,7 +12,7 @@ matchers, and tests.
 | **state_nonpersist** | Session or object state that a real daemon would keep |
 | **static_signature** | Framing, facade, stock lure, and conformance tells |
 
-**37** protocol engines · **111** active axis slots · **300** basic scored
+**37** protocol engines · **97** active axis slots · **300** basic scored
 indicators (**298** in the per-engine table below + **2** C2-class HTTP tells in
 [`c2-decoy/`](c2-decoy/)). Host-level axes (Shodan / co-tenancy) are not
 per-protocol.

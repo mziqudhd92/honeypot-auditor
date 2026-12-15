@@ -33,6 +33,12 @@ are not sent on a TLS-armed socket. The capability-lie STARTTLS probe also
 runs in an isolated session (EHLO then STARTTLS; verification disabled —
 fingerprinting only).
 
+## Safe mode
+
+`--safe-mode` / `safe_mode`: greeting / EHLO identity and optional STARTTLS
+capability-lie probe only. Skips AUTH, open-relay RCPT, envelope, RSET, and
+extension monotone checks that arm the session.
+
 ## Ports
 
 | Port | Mode |

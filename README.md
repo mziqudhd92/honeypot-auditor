@@ -241,7 +241,7 @@ score/scoped formulas, fidelity, and the per-protocol matrix. See [`docs/SCORING
 ```
 
 The protocol table’s **Strategies** column counts active basic axes per face (up to
-**3**; **111** slots total). **Indicators** is the number of scored tells in that
+**3**; **97** slots total). **Indicators** is the number of scored tells in that
 engine (**300** basic protocol tells; `--deep` adds 27 `deep.*` — see [`docs/DEEP.md`](docs/DEEP.md)). Shodan and co-tenancy are host-level. Co-tenancy will not
 fire alone on multi-lure research stacks.
 
@@ -325,25 +325,25 @@ fire alone on multi-lure research stacks.
 | TFTP | UDP | 69 · 1069 | 2 | 12 | [TFTP](docs/strategies/tftp/) |
 | SSDP | UDP | 1900 · 11900 | 1 | 13 | [SSDP](docs/strategies/ssdp/) |
 | DHCP | UDP | 67 · 1067 | 2 | 3 | [DHCP](docs/strategies/dhcp/) |
-| NetBIOS | UDP+TCP | 137,139 · 1139 | 3 | 5 | [NetBIOS](docs/strategies/netbios/) |
+| NetBIOS | UDP+TCP | 137 · 1139 | 3 | 5 | [NetBIOS](docs/strategies/netbios/) |
 | Syslog | UDP+TCP | 514 · 10514 | 1 | 2 | [Syslog](docs/strategies/syslog/) |
 | Modbus TCP | TCP | 502 · 1502 | 2 | 5 | [MODBUS](docs/strategies/modbus/) |
 | SOCKS4/5 | TCP | 1080 · 11080 | 3 | 7 | [SOCKS](docs/strategies/socks/) |
 
 Implicit-TLS faces reuse their cleartext engines over TLS: **IMAPS** 993 · 1993
 (imap) and **POP3S** 995 · 1995 (pop3, incl. the pre-TLS plaintext-banner tell).
-**NFS (v4+)** on TCP/2049, **SNMP over TCP** (RFC 3430; trap faces 162/1162), and **BGP** are new in this
-release (**SOCKS4/5**, **DHCP**, **NetBIOS**, **Syslog**, and **Modbus TCP**
-shipped earlier; SNMP-over-UDP / DNS / NTP / TFTP / SSDP before that).
+NetBIOS session **TCP/139** is reached with `-p 139` (maps to the netbios engine,
+not SMB); presets use NBNS **137** and lab session **1139**.
+
+**1.5.0** highlights: FTP auth walk (anonymous then random), SMB empty-NTLM
+TargetInfo / `login_standard` fallback, and threat **Service not detected** for
+wrong-protocol publishes. Control-plane faces (NFS v4+ TCP/2049, SNMP-over-TCP /
+trap 162·1162, BGP) remain in the inventory from earlier minors.
 
 See [`docs/strategies/`](docs/strategies/) for per-protocol strategy guides and
-[`docs/SCORING.md`](docs/SCORING.md) for fidelity / corroboration. Recent
-expansions: MSSQL / MongoDB / MySQL / Redis / SSDP / SSH / Telnet / FTP — two
-additional tells each; SMTP (`rset_envelope`, `starttls_lie`) and POP3
-(`preauth_uidl`, `command_case`, `pre_tls_banner`); plus report formats
-`--format html|csv|markdown` and wizard/web-UI export downloads. Per-protocol
-guides under [`docs/strategies/`](docs/strategies/) (transport notes:
-[`docs/tcp/`](docs/tcp/), [`docs/udp/`](docs/udp/)).
+[`docs/SCORING.md`](docs/SCORING.md) for fidelity, corroboration, and threat bands.
+Report formats include `--format html|csv|markdown|stix|misp` plus wizard/web-UI
+exports. Transport notes: [`docs/tcp/`](docs/tcp/), [`docs/udp/`](docs/udp/).
 
 ---
 

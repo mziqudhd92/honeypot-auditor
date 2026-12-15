@@ -1,6 +1,6 @@
 # honeypot-auditor
 
-> Multi-protocol honeypot fingerprinter CLI (37 engines · 111 strategy slots · 300 indicators; NFS v4+ TCP/2049; SNMP UDP+TCP / RFC 3430). Non-destructive probes + optional Shodan Honeyscore. Authorized targets only.
+> Multi-protocol honeypot fingerprinter CLI (37 engines · 97 strategy slots · 300 indicators; NFS v4+ TCP/2049; SNMP UDP+TCP / RFC 3430). Non-destructive probes + optional Shodan Honeyscore. Authorized targets only.
 
 Site: https://mziqudhd92.github.io/honeypot-auditor/
 Repo: https://github.com/mziqudhd92/honeypot-auditor

@@ -51,6 +51,7 @@ def test_index_serves_xp_css_page(server):
     assert b'class="tree-view"' in body
     assert b"<progress" in body
     assert b'label for="deep"' in body
+    assert b'label for="safe_mode"' in body
     assert b'label for="authorized"' in body
     assert b'id="detailmodal"' in body
     assert b'class="xp-taskbar"' in body
@@ -95,7 +96,7 @@ def test_audit_run_persists_to_sqlite(server):
     assert str(payload["audit_id"]).encode() in body
 
 
-@pytest.mark.parametrize("field", ["deep", "confirm_authorized"])
+@pytest.mark.parametrize("field", ["deep", "safe_mode", "confirm_authorized"])
 @pytest.mark.parametrize("value", ["false", 1, None])
 def test_audit_requires_boolean_flags(server, monkeypatch, field, value):
     def unexpected_audit(*args, **kwargs):

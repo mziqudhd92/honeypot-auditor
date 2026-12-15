@@ -30,6 +30,32 @@ def test_smb_skipped_without_impacket():
     }
 
 
+@patch.object(smb, "is_safe_mode", return_value=True)
+@patch.object(smb, "collect_ntlm_challenges")
+@patch.object(smb, "capture_ntlm_challenge")
+@patch.object(
+    smb,
+    "smb_negotiate_facts",
+    return_value={"dialect": "SMB 2.1", "native_os": "Windows Server"},
+)
+@patch.object(smb, "optional_impacket", return_value=(MagicMock(), MagicMock()))
+def test_smb_safe_mode_skips_auth_and_session_setup(
+    _imp, _facts, mock_capture, mock_collect, _safe
+):
+    inds = smb.probe_smb("127.0.0.1", 445)
+    by_id = {i.id: i for i in inds}
+    mock_capture.assert_not_called()
+    mock_collect.assert_not_called()
+    assert by_id["smb.arbitrary_auth"].skipped
+    assert "safe-mode" in by_id["smb.arbitrary_auth"].skip_reason
+    assert by_id["smb.ntlm_challenge"].skipped
+    assert by_id["smb.bogus_pipe"].skipped
+    assert by_id["smb.ghost_share"].skipped
+    assert by_id["smb.stock_shares"].skipped
+    assert not by_id["smb.dialect"].skipped
+    assert "SESSION_SETUP" in by_id["smb.silent_accept"].detail
+
+
 @patch.object(smb, "probe_arbitrary_logins", return_value=(0, ["low-entropy: rejected"]))
 @patch.object(
     smb,

@@ -167,6 +167,19 @@ def test_protocol_strategies_use_the_same_terms():
         assert STRATEGY_LABELS[key]
 
 
+def test_inventory_active_strategy_slots():
+    """Docs claim nonempty PROTOCOL_STRATEGIES axes (not 37×3 keys)."""
+    from honeypot_auditor.config import PROTOCOL_STRATEGIES
+    from honeypot_auditor.probes import PROBE_BY_PROTOCOL
+
+    engines = len(PROTOCOL_STRATEGIES)
+    active = sum(
+        1 for axes in PROTOCOL_STRATEGIES.values() for text in axes.values() if text and str(text).strip()
+    )
+    assert engines == len(PROBE_BY_PROTOCOL) == 37
+    assert active == 97
+
+
 def test_nmap_honeypot_tells_include_cowrie():
     assert "cowrie" in NMAP_HONEYPOT_TELLS
     assert any("DiskStation" in t for t in FTP_WELCOME_TELLS)

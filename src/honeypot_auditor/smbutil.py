@@ -8,6 +8,8 @@ import threading
 from contextlib import suppress
 from typing import Any
 
+from honeypot_auditor.proxy_transport import impacket_via_proxy
+
 logger = logging.getLogger(__name__)
 
 _NTLM_HOOK_LOCK = threading.Lock()
@@ -27,6 +29,15 @@ def optional_impacket():
         return SMBConnection, SessionError
     except ImportError:
         return None, None
+
+
+def open_smb_connection(host: str, port: int, *, timeout: int) -> Any:
+    """Create an SMBConnection with negotiate; honors SOCKS ``--proxy``."""
+    SMBConnection, _SessionError = optional_impacket()
+    if SMBConnection is None:
+        raise ImportError("impacket not installed")
+    with impacket_via_proxy():
+        return SMBConnection(host, host, sess_port=port, timeout=timeout)
 
 
 def _looks_like_broken_ntlmv2_target_info(exc: BaseException) -> bool:
@@ -90,7 +101,7 @@ def capture_ntlm_challenge(host: str, port: int, *, timeout: int) -> dict[str, A
         ntlm.getNTLMSSPType3 = _stop_after_type2
         conn = None
         try:
-            conn = SMBConnection(host, host, sess_port=port, timeout=timeout)
+            conn = open_smb_connection(host, port, timeout=timeout)
             try:
                 # Guest login is only bait to elicit Type-2; NTLMv2 may fail on
                 # truncated TargetInfo — that still yields a usable challenge.
@@ -149,7 +160,7 @@ def probe_pipe_and_ghost_share(
     share = f"hpaudit_{secrets.token_hex(4)}"
     conn = None
     try:
-        conn = SMBConnection(host, host, sess_port=port, timeout=timeout)
+        conn = open_smb_connection(host, port, timeout=timeout)
         login_error = ""
         for user, password in (("", ""), ("Guest", "")):
             try:
@@ -230,7 +241,7 @@ def probe_arbitrary_logins(
         label = "low-entropy" if label_i == 0 else "high-entropy"
         conn = None
         try:
-            conn = SMBConnection(host, host, sess_port=port, timeout=timeout)
+            conn = open_smb_connection(host, port, timeout=timeout)
             smb_login(conn, user, password)
             ok += 1
             notes.append(f"{label}: login accepted")
@@ -253,7 +264,7 @@ def smb_connection_summary(host: str, port: int, *, timeout: int) -> dict[str, A
     conn = None
     out: dict[str, Any] = {"dialect": "", "native_os": "", "shares": []}
     try:
-        conn = SMBConnection(host, host, sess_port=port, timeout=timeout)
+        conn = open_smb_connection(host, port, timeout=timeout)
         try:
             out["dialect"] = str(conn.getDialect() or "")
         except Exception as exc:
@@ -303,7 +314,7 @@ def smb_negotiate_facts(host: str, port: int, *, timeout: int) -> dict[str, Any]
         return {}
     conn = None
     try:
-        conn = SMBConnection(host, host, sess_port=port, timeout=timeout)
+        conn = open_smb_connection(host, port, timeout=timeout)
         smb = conn.getSMBServer()
         dialect = smb.getDialect()
         connection = getattr(smb, "_Connection", {}) or {}

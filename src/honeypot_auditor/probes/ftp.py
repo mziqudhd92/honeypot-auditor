@@ -28,7 +28,27 @@ from honeypot_auditor.config import (
 from honeypot_auditor.models import Indicator, optional_import, skipped_indicator
 from honeypot_auditor.netutil import closed_reason, is_non_routable_ip, parse_ftp_pasv_host
 from honeypot_auditor.probes.common import is_safe_mode, random_creds, skip_suite
-from honeypot_auditor.settings import get_settings
+from honeypot_auditor.proxy_transport import create_connection
+from honeypot_auditor.settings import effective_proxy_url, get_settings
+
+
+def _ftp_connect(ftplib: Any, host: str, port: int) -> Any:
+    """Connect; when ``--proxy`` is set, use SOCKS (ftplib has no native proxy)."""
+    timeout = get_settings().timeout_seconds
+    ftp = ftplib.FTP()  # nosec B321
+    if not effective_proxy_url():
+        ftp.connect(host, port, timeout=timeout)
+        return ftp
+    ftp.timeout = timeout
+    sock = create_connection(host, port, timeout)
+    ftp.sock = sock
+    ftp.af = sock.family
+    ftp.host = host
+    ftp.port = port
+    encoding = getattr(ftp, "encoding", "utf-8") or "utf-8"
+    ftp.file = sock.makefile("r", encoding=encoding)
+    ftp.welcome = ftp.getresp()
+    return ftp
 
 _FTP_SKIP = (
     ("ftp.persist", "FTP upload does not persist across reconnect", "state_nonpersist"),
@@ -82,8 +102,7 @@ def probe_ftp(host: str, port: int) -> list[Indicator]:
 
     try:
         # FTP is intentionally the protocol under audit; only synthetic credentials are used.
-        ftp = ftplib.FTP()  # nosec B321
-        ftp.connect(host, port, timeout=get_settings().timeout_seconds)
+        ftp = _ftp_connect(ftplib, host, port)
         welcome = ftp.getwelcome() or ""
         desert_hit, desert_evidence = _ftp_desert_probe(ftp)
         ftp, welcome, login_ok, auth_kind, login_user, login_pass, user_resp, pass_resp = (
@@ -255,8 +274,7 @@ def probe_ftp(host: str, port: int) -> list[Indicator]:
     verify_notes: list[str] = []
     try:
         # FTP is intentionally the protocol under audit; only synthetic credentials are used.
-        ftp2 = ftplib.FTP()  # nosec B321
-        ftp2.connect(host, port, timeout=get_settings().timeout_seconds)
+        ftp2 = _ftp_connect(ftplib, host, port)
         _ftp_login(ftp2, login_user, login_pass)
         ftp2.timeout = get_settings().timeout_seconds
         with suppress(Exception):
@@ -394,8 +412,7 @@ def probe_ftp(host: str, port: int) -> list[Indicator]:
 
 def _ftp_open(ftplib: Any, host: str, port: int) -> tuple[Any, str]:
     # FTP is intentionally the protocol under audit; only synthetic credentials are used.
-    ftp = ftplib.FTP()  # nosec B321
-    ftp.connect(host, port, timeout=get_settings().timeout_seconds)
+    ftp = _ftp_connect(ftplib, host, port)
     ftp.timeout = get_settings().timeout_seconds
     return ftp, ftp.getwelcome() or ""
 
@@ -754,8 +771,7 @@ def _probe_ftp_safe(host: str, port: int) -> list[Indicator]:
     welcome = ""
     try:
         # FTP is intentionally the protocol under audit; only synthetic credentials are used.
-        ftp = ftplib.FTP()  # nosec B321
-        ftp.connect(host, port, timeout=get_settings().timeout_seconds)
+        ftp = _ftp_connect(ftplib, host, port)
         welcome = ftp.getwelcome() or ""
         ftp.quit()
     except Exception as exc:

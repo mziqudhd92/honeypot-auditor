@@ -59,6 +59,71 @@ def test_auditor_requires_auth_for_public():
         auditor.run()
 
 
+def test_auditor_refuses_hostname_with_proxy_without_local_dns_allow():
+    auditor = Auditor(
+        target="example.com",
+        proxy="socks5h://127.0.0.1:9050",
+        proxy_allow_local_dns=False,
+        confirm_authorized=True,
+    )
+    with pytest.raises(ValueError, match="local DNS leak"):
+        auditor.run()
+
+
+def test_auditor_allows_hostname_with_proxy_when_local_dns_ok(monkeypatch):
+    mock_report = AuditReport(
+        target="example.com",
+        resolved_ip="203.0.113.10",
+        score=0.0,
+        threat_level="Inconclusive",
+        category_hits={},
+    )
+
+    async def _run():
+        with (
+            patch(
+                "honeypot_auditor.engine.expand_scan_targets",
+                return_value=("host", ["203.0.113.10"]),
+            ),
+            patch("honeypot_auditor.engine._audit_host", new=AsyncMock(return_value=mock_report)),
+        ):
+            return await Auditor(
+                target="example.com",
+                proxy="socks5h://127.0.0.1:9050",
+                proxy_allow_local_dns=True,
+                confirm_authorized=True,
+            ).run_async()
+
+    assert asyncio.run(_run()).resolved_ip == "203.0.113.10"
+
+
+def test_auditor_deception_audit_preset_maps_to_both_and_deep():
+    mock_report = AuditReport(
+        target="127.0.0.1",
+        resolved_ip="127.0.0.1",
+        score=0.0,
+        threat_level="Inconclusive",
+        category_hits={},
+    )
+    captured: dict[str, object] = {}
+
+    async def _fake_audit(ip, args, ports, **_kwargs):
+        captured["preset"] = args.preset
+        captured["deep"] = args.deep
+        captured["ports"] = ports
+        return mock_report
+
+    async def _run():
+        with patch("honeypot_auditor.engine._audit_host", new=AsyncMock(side_effect=_fake_audit)):
+            auditor = Auditor(target="127.0.0.1", preset="deception-audit")
+            return await auditor.run_async()
+
+    asyncio.run(_run())
+    assert captured["preset"] == "both"
+    assert captured["deep"] is True
+    assert "ssh" in captured["ports"]  # type: ignore[operator]
+
+
 def test_overlapping_auditors_keep_settings_in_probe_workers():
     async def run():
         loop = asyncio.get_running_loop()

@@ -21,7 +21,7 @@ from honeypot_auditor.config import (
 )
 from honeypot_auditor.models import Indicator, skipped_indicator
 from honeypot_auditor.netutil import tcp_transact
-from honeypot_auditor.probes.common import entropy_varied_creds, skip_suite
+from honeypot_auditor.probes.common import entropy_varied_creds, is_safe_mode, skip_suite
 from honeypot_auditor.proxy_transport import create_connection
 from honeypot_auditor.settings import get_settings
 from honeypot_auditor.smbutil import (
@@ -31,6 +31,7 @@ from honeypot_auditor.smbutil import (
     probe_arbitrary_logins,
     probe_pipe_and_ghost_share,
     smb_connection_summary,
+    smb_negotiate_facts,
 )
 
 _SMB_SKIP = (
@@ -100,6 +101,9 @@ def probe_smb(host: str, port: int) -> list[Indicator]:
             "impacket not installed (pip install honeypot-auditor[full])",
             protocol="smb",
         )
+
+    if is_safe_mode():
+        return _probe_smb_safe(host, port)
 
     timeout = max(1, int(get_settings().timeout_seconds))
     summary = smb_connection_summary(host, port, timeout=timeout)
@@ -238,6 +242,64 @@ def probe_smb(host: str, port: int) -> list[Indicator]:
             detail="SMB session established",
         ),
     ]
+
+
+def _probe_smb_safe(host: str, port: int) -> list[Indicator]:
+    """Handshake-only SMB: negotiate facts only — no SESSION_SETUP / Guest login."""
+    timeout = max(1, int(get_settings().timeout_seconds))
+    reason = "safe-mode: handshake-only probe"
+    facts = smb_negotiate_facts(host, port, timeout=timeout)
+    dialect = str(facts.get("dialect") or "")
+    native_os = str(facts.get("native_os") or "")
+    smb1 = dialect in SMB_SMB1_DIALECTS or dialect.upper().startswith("SMB 1") or dialect == "1"
+    os_hit = any(tell.lower() in native_os.lower() for tell in SMB_NATIVE_OS_TELLS if native_os)
+    dialect_hit = smb1 or os_hit
+    negotiated = bool(dialect) or bool(native_os) or "error" not in facts
+
+    if not dialect and not native_os and facts.get("error"):
+        if _tcp_accepts(host, port):
+            out = _silent_accept_suite(
+                f"TCP accept; no SMB negotiate in safe-mode ({str(facts.get('error'))[:120]})"
+            )
+            for i, ind in enumerate(out):
+                if ind.id != "smb.silent_accept":
+                    out[i] = skipped_indicator(
+                        ind.id, ind.title, ind.category, reason, protocol="smb"
+                    )
+            return out
+        return skip_suite(_SMB_SKIP, reason, protocol="smb")
+
+    out: list[Indicator] = []
+    for iid, title, cat in _SMB_SKIP:
+        if iid == "smb.dialect":
+            out.append(
+                Indicator(
+                    id=iid,
+                    title=title,
+                    category=cat,
+                    triggered=bool(dialect_hit),
+                    protocol="smb",
+                    detail=f"dialect={dialect or '?'} native_os={native_os or '?'}",
+                    evidence=f"{dialect}|{native_os}",
+                )
+            )
+        elif iid == "smb.silent_accept":
+            out.append(
+                Indicator(
+                    id=iid,
+                    title=title,
+                    category=cat,
+                    triggered=False,
+                    protocol="smb",
+                    detail="SMB negotiate observed (safe-mode; no SESSION_SETUP)",
+                )
+            )
+        else:
+            # ntlm_challenge / auth / shares / pipe / ghost require SESSION_SETUP.
+            out.extend(skip_suite(((iid, title, cat),), reason, protocol="smb"))
+    if not negotiated and not out:
+        return skip_suite(_SMB_SKIP, reason, protocol="smb")
+    return out
 
 
 def _smb_session_failure_indicator(host: str, port: int, exc: Exception | str) -> list[Indicator]:
