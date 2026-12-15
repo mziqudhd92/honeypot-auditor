@@ -84,7 +84,13 @@ def probe_postgres(host: str, port: int) -> list[Indicator]:
                 evidence=(ssl_reply + auth_reply)[:200].hex(),
             ),
             *skip_suite(
-                (("postgres.auth_blob", "Postgres FATAL auth fail freezes auth.c:326", "state_nonpersist"),),
+                (
+                    (
+                        "postgres.auth_blob",
+                        "Postgres FATAL auth fail freezes auth.c:326",
+                        "state_nonpersist",
+                    ),
+                ),
                 reason,
                 protocol="postgres",
             ),

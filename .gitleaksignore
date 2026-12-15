@@ -2,3 +2,5 @@
 08b7f045e58142e74d5858138c74a1c1f255de6e:tests/test_redact.py:generic-api-key:17
 # False positive: FAQ prose "persistence/DBSIZE" matched generic-api-key (reworded in follow-up).
 803657f67d2b28b587a105459eb13939b1f129ba:docs/index.html:generic-api-key:113
+# RFC6455 sample Sec-WebSocket-Key nonce (not a credential); historical line 693.
+f84c976308a245f980c4ad8a54ae1e82ac2ceead:src/honeypot_auditor/probes/http.py:generic-api-key:693

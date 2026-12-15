@@ -73,8 +73,10 @@ def _run_audit(params: dict[str, Any]) -> dict[str, Any]:
     deep = params.get("deep", False)
     safe_mode = params.get("safe_mode", False)
     confirm = params.get("confirm_authorized", False)
-    if not isinstance(deep, bool) or not isinstance(safe_mode, bool) or not isinstance(
-        confirm, bool
+    if (
+        not isinstance(deep, bool)
+        or not isinstance(safe_mode, bool)
+        or not isinstance(confirm, bool)
     ):
         raise ValueError("deep, safe_mode, and confirm_authorized must be JSON booleans")
 

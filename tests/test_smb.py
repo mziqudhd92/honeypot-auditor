@@ -213,6 +213,7 @@ def test_smb_dionaea_like_smb1_ntlm_facade(
     assert report.score >= 60.0
     assert report.threat_level == "Confirmed Honeypot"
 
+
 @patch.object(smb, "_tcp_accepts", return_value=True)
 @patch.object(
     smb,

@@ -50,6 +50,7 @@ def _ftp_connect(ftplib: Any, host: str, port: int) -> Any:
     ftp.welcome = ftp.getresp()
     return ftp
 
+
 _FTP_SKIP = (
     ("ftp.persist", "FTP upload does not persist across reconnect", "state_nonpersist"),
     ("ftp.banner", "FTP welcome is a stock/default 220 or emulator template", "static_signature"),

@@ -174,7 +174,10 @@ def test_inventory_active_strategy_slots():
 
     engines = len(PROTOCOL_STRATEGIES)
     active = sum(
-        1 for axes in PROTOCOL_STRATEGIES.values() for text in axes.values() if text and str(text).strip()
+        1
+        for axes in PROTOCOL_STRATEGIES.values()
+        for text in axes.values()
+        if text and str(text).strip()
     )
     assert engines == len(PROBE_BY_PROTOCOL) == 37
     assert active == 97

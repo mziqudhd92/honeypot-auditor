@@ -709,7 +709,7 @@ def _probe_c2_dynamic_backend(requests_mod, base: str) -> tuple[bool, bool, bool
                 "Connection": "Upgrade",
                 "Upgrade": "websocket",
                 "Sec-WebSocket-Version": "13",
-                "Sec-WebSocket-Key": "dGhlIHNhbXBsZSBub25jZQ==",
+                "Sec-WebSocket-Key": "dGhlIHNhbXBsZSBub25jZQ==",  # RFC6455 sample nonce; gitleaks:allow
             },
             verify=False,
             proxies=configure_requests_proxy() or None,
