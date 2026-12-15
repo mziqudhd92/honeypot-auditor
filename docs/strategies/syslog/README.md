@@ -39,7 +39,7 @@ UDP RFC 3164 line ──► unexpected_reply if any datagram returns
 UDP RFC 5424 line ──► same
 TCP RFC 6587 frame ──► tcp_reply if any bytes return
         │
-        └─ safe-mode ──► TCP half skipped; UDP still probed
+        └─ safe-mode ──► UDP and TCP messages skipped
 ```
 
 ## Indicators
@@ -49,14 +49,15 @@ TCP RFC 6587 frame ──► tcp_reply if any bytes return
 | `syslog.unexpected_reply` | static_signature | medium | no | RFC 3164 / RFC 5424 datagrams drew a UDP reply |
 | `syslog.tcp_reply` | static_signature | medium | no | Well-formed TCP frame drew a reply or echo |
 
-A silent open port is honest syslog and does not score. A syslog honeypot that
+Silence is expected from Syslog and provides no positive identification. A syslog honeypot that
 "acknowledges" messages (deception frameworks that want to look interactive)
 violates the RFC and scores.
 
 ## Safe mode
 
-`--safe-mode`: TCP framing probe is skipped; UDP silence checks still run
-(fire-and-forget datagrams are non-destructive).
+`--safe-mode` skips UDP and TCP sends because a collector can persist those
+messages. Normal UDP checks use a connected socket so the kernel accepts
+replies from the selected endpoint only.
 
 ## FP notes
 

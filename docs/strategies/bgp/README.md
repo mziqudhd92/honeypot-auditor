@@ -62,6 +62,9 @@ OPEN (AS 64512, BGP-ID 192.0.2.1) ──► framing / silent_accept / version_fa
 | `bgp.notification_stub` | static_signature | high | no | Malformed length answered with OPEN/KEEPALIVE instead of NOTIFICATION. |
 | `bgp.silent_accept` | static_signature | high | no | TCP accept; OPEN sent; no bytes before timeout. |
 
+Incomplete OPEN replies or inconsistent OPEN option lengths leave the baseline
+inconclusive. The decoder accepts both RFC 4271 and RFC 9072 option lengths.
+
 ## Safe mode
 
 `--safe-mode`: only `bgp.framing` on the baseline OPEN exchange is evaluated.

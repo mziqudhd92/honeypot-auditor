@@ -110,6 +110,9 @@ Silent drop / timeout on bad communities is treated as compliant reject.
 | `snmp.trap_get_facade` | Trap face | UDP/TCP 162 answers GetRequest with a successful GetResponse (notification receivers are not command responders). |
 | `snmp.trap_reply` | Trap face | SNMPv2-Trap drew application reply bytes (Trap delivery is one-way). |
 
+A TCP read timeout leaves the exchange inconclusive. The TCP and notification
+checks report metadata without exporting raw frames or community strings.
+
 ## Safe mode
 
 `--safe-mode` / `safe_mode`: only BER/PDU framing on the baseline UDP GetResponse is
