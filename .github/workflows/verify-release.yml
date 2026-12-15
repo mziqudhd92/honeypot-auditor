@@ -64,6 +64,10 @@ jobs:
           uv pip install --no-deps --force-reinstall dist/*.whl
           cd "$RUNNER_TEMP"
           "$GITHUB_WORKSPACE/.venv/bin/python" -m honeypot_auditor --version | grep -Fx "honeypot-auditor ${TAG#v}"
+          source_dir=$(mktemp -d)
+          tar -xzf "$GITHUB_WORKSPACE"/dist/*.tar.gz -C "$source_dir" --strip-components=1
+          "$GITHUB_WORKSPACE/.venv/bin/python" -m pytest --no-cov -q \
+            "$source_dir/tests/test_sensor_log.py::test_documented_rtsp_irc_example_runs_through_cli"
           "$GITHUB_WORKSPACE/.venv/bin/python" - <<'PY'
           from importlib.resources import files
 

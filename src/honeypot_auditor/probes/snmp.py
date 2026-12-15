@@ -259,17 +259,22 @@ def _decode_integer(content: bytes) -> int | None:
 def _decode_oid(content: bytes) -> tuple[int, ...] | None:
     if not content:
         return None
-    first = content[0]
-    arcs = [first // 40, first % 40]
+    subids: list[int] = []
     value = 0
-    for byte in content[1:]:
+    for byte in content:
+        if value == 0 and byte == 0x80:
+            return None
         value = (value << 7) | (byte & 0x7F)
+        if value > (0xFFFFFFFF if subids else 0xFFFFFFFF + 80):
+            return None
         if (byte & 0x80) == 0:
-            arcs.append(value)
+            subids.append(value)
             value = 0
-    if content[-1] & 0x80:
+    if content[-1] & 0x80 or len(subids) > 127:
         return None
-    return tuple(arcs)
+    first, *remaining = subids
+    root = min(first // 40, 2)
+    return root, first - 40 * root, *remaining
 
 
 def build_request(
@@ -383,7 +388,7 @@ def build_get_response(
 def parse_snmp_message(data: bytes) -> SnmpMessage | None:
     """Parse a community SNMP message; return None if BER/PDU framing is invalid."""
     outer = _decode_tlv(data, 0)
-    if outer is None or outer[0] != 0x30:
+    if outer is None or outer[0] != 0x30 or outer[2] != len(data):
         return None
     body = outer[1]
     pos = 0
@@ -403,7 +408,7 @@ def parse_snmp_message(data: bytes) -> SnmpMessage | None:
     pos = com_tlv[2]
 
     pdu_tlv = _decode_tlv(body, pos)
-    if pdu_tlv is None:
+    if pdu_tlv is None or pdu_tlv[2] != len(body):
         return None
     pdu_type, pdu_body, _ = pdu_tlv
     ppos = 0
@@ -432,7 +437,7 @@ def parse_snmp_message(data: bytes) -> SnmpMessage | None:
     ppos = idx_tlv[2]
 
     vbl_tlv = _decode_tlv(pdu_body, ppos)
-    if vbl_tlv is None or vbl_tlv[0] != 0x30:
+    if vbl_tlv is None or vbl_tlv[0] != 0x30 or vbl_tlv[2] != len(pdu_body):
         return None
     varbinds: list[tuple[tuple[int, ...], bytes, int]] = []
     vbpos = 0
@@ -451,7 +456,7 @@ def parse_snmp_message(data: bytes) -> SnmpMessage | None:
             return None
         ipos = name_tlv[2]
         val_tlv = _decode_tlv(inner, ipos)
-        if val_tlv is None:
+        if val_tlv is None or val_tlv[2] != len(inner):
             return None
         varbinds.append((oid, val_tlv[1], val_tlv[0]))
         vbpos = vb[2]
@@ -581,15 +586,13 @@ def _recv_ber_message(sock, *, timeout: float, max_bytes: int = _MAX_TCP_SNMP_ME
     if len(first) < 2:
         return first
     if first[0] != 0x30:
-        extra = _recv_exact(sock, min(512, max_bytes - len(first)))
-        return first + extra
+        return first
     length_byte = first[1]
     header = first
     if length_byte & 0x80:
         nbytes = length_byte & 0x7F
         if nbytes == 0 or nbytes > 4:
-            extra = _recv_exact(sock, min(512, max_bytes - len(header)))
-            return header + extra
+            return header
         len_bytes = _recv_exact(sock, nbytes)
         header += len_bytes
         if len(len_bytes) != nbytes:
@@ -597,9 +600,8 @@ def _recv_ber_message(sock, *, timeout: float, max_bytes: int = _MAX_TCP_SNMP_ME
         length = int.from_bytes(len_bytes, "big")
     else:
         length = length_byte
-    if length < 0 or length > max_bytes:
-        extra = _recv_exact(sock, min(512, max(0, max_bytes - len(header))))
-        return header + extra
+    if length > max_bytes - len(header):
+        return header
     body = _recv_exact(sock, length)
     return header + body
 
@@ -618,7 +620,7 @@ def _tcp_exchange(host: str, port: int, payload: bytes) -> tuple[bytes, str]:
             try:
                 raw = _recv_ber_message(sock, timeout=timeout)
             except TimeoutError:
-                return b"", ""
+                return b"", "timeout while receiving BER message"
             return raw, ""
     except (OSError, ImportError) as exc:
         return b"", str(exc)
@@ -667,7 +669,7 @@ def _probe_snmp_tcp(host: str, port: int) -> list[Indicator]:
         framing_hit = True
         framing_detail = f"TCP PDU tag 0x{msg.pdu_type:02x} is not GetResponse (0xA2)"
     else:
-        framing_detail = f"TCP GetResponse ok version={msg.version} community={msg.community!r}"
+        framing_detail = f"TCP GetResponse ok version={msg.version}"
 
     return [
         Indicator(
@@ -679,7 +681,6 @@ def _probe_snmp_tcp(host: str, port: int) -> list[Indicator]:
             skip_reason="no TCP payload to frame-check" if silent_hit else "",
             protocol="snmp",
             detail=framing_detail,
-            evidence=raw[:256].hex(),
             remediation=(
                 "Serialize each SNMP message as one BER SEQUENCE over TCP "
                 "(RFC 3430 §2.1); reply with GetResponse"
@@ -697,7 +698,6 @@ def _probe_snmp_tcp(host: str, port: int) -> list[Indicator]:
                 if silent_hit
                 else f"TCP returned {len(raw)} bytes after GetRequest"
             ),
-            evidence=raw[:128].hex(),
             remediation=(
                 "Command responders on TCP/161 must return a BER GetResponse "
                 "(RFC 3430); refuse the connection if TCP SNMP is unsupported"
@@ -744,7 +744,6 @@ def _probe_snmp_trap(host: str, port: int) -> list[Indicator]:
                 if get_hit
                 else "notification port did not answer GetRequest as an agent"
             ),
-            evidence=(get_raw or tcp_get_raw)[:256].hex(),
             remediation=(
                 "Keep Get/GetNext on TCP/UDP 161; notification receivers on 162 "
                 "must not answer command PDUs (RFC 3430 §2.3)"
@@ -765,7 +764,6 @@ def _probe_snmp_trap(host: str, port: int) -> list[Indicator]:
                 if trap_hit
                 else "Trap channel silent or closed without application data"
             ),
-            evidence=(trap_udp or trap_tcp)[:256].hex(),
             remediation="Notification receivers must not reply to Trap PDUs (RFC 3416 §4.2.6)",
             fidelity="high" if trap_hit else "medium",
         ),

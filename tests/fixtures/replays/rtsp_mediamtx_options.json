@@ -1,0 +1,13 @@
+{
+  "source": "bluenviron/mediamtx@sha256:6f34ff2cb70de9822abf090b51e9a99cebf90f763b764e2364931df9cc27219a",
+  "exchanges": [
+    {
+      "request": "OPTIONS * RTSP/1.0\r\nCSeq: 51\r\n\r\n",
+      "reply": "RTSP/1.0 200 OK\r\nCSeq: 51\r\nPublic: DESCRIBE, ANNOUNCE, SETUP, PLAY, RECORD, PAUSE, GET_PARAMETER, TEARDOWN\r\nServer: gortsplib\r\n\r\n"
+    },
+    {
+      "request": "OPTIONS * RTSP/1.0\r\nCSeq: 52\r\n\r\n",
+      "reply": "RTSP/1.0 200 OK\r\nCSeq: 52\r\nPublic: DESCRIBE, ANNOUNCE, SETUP, PLAY, RECORD, PAUSE, GET_PARAMETER, TEARDOWN\r\nServer: gortsplib\r\n\r\n"
+    }
+  ]
+}

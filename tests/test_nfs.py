@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import struct
 from unittest.mock import patch
 
 import honeypot_auditor.probes.nfs as nfs
@@ -29,24 +30,18 @@ def _prog_mismatch(xid: int) -> bytes:
 def _extract_xid(payload: bytes) -> int:
     body, err = nfs.unpack_record(payload)
     assert not err and len(body) >= 4
-    import struct
-
     return struct.unpack("!I", body[:4])[0]
 
 
 def _extract_prog(payload: bytes) -> int:
     body, err = nfs.unpack_record(payload)
     assert not err and len(body) >= 24
-    import struct
-
     return struct.unpack("!I", body[12:16])[0]
 
 
 def _extract_vers(payload: bytes) -> int:
     body, err = nfs.unpack_record(payload)
     assert not err and len(body) >= 24
-    import struct
-
     return struct.unpack("!I", body[16:20])[0]
 
 
@@ -135,7 +130,7 @@ def test_nfs_conformant_clean():
     assert len(inds) == 6
 
 
-def test_nfs_honeypot_tells_fire():
+def test_nfs_replayed_success_only_scores_xid_mismatch():
     script = _ScriptedTCP(_honeypot)
     with (
         patch.object(nfs, "tcp_transact", script),
@@ -143,8 +138,8 @@ def test_nfs_honeypot_tells_fire():
     ):
         inds = nfs.probe_nfs("127.0.0.1", 2049)
     by_id = {i.id: i for i in inds}
-    assert by_id["nfs.version_facade"].triggered
-    assert by_id["nfs.program_facade"].triggered
+    assert by_id["nfs.version_facade"].skipped
+    assert by_id["nfs.program_facade"].skipped
     assert by_id["nfs.xid_freeze"].triggered
     assert not by_id["nfs.framing"].triggered
     assert not by_id["nfs.silent_accept"].triggered
@@ -166,7 +161,7 @@ def test_nfs_safe_mode_framing_only():
     assert by_id["nfs.version_facade"].skipped
 
 
-def test_nfs_incomplete_record_is_framing():
+def test_nfs_incomplete_record_is_inconclusive():
     """Truncated RM fragment must not parse as a valid REPLY (FP guard)."""
     full = _success(0xAABBCCDD)
     truncated = full[:-1]
@@ -175,9 +170,7 @@ def test_nfs_incomplete_record_is_framing():
     with patch.object(nfs, "tcp_transact", return_value=(truncated, "")):
         inds = nfs.probe_nfs("127.0.0.1", 2049)
     by_id = {i.id: i for i in inds}
-    assert by_id["nfs.framing"].triggered
-    assert by_id["nfs.program_facade"].skipped
-    assert by_id["nfs.xid_freeze"].skipped
+    assert all(i.skipped and not i.triggered for i in by_id.values())
 
 
 def test_nfs_baseline_xid_mismatch():
@@ -217,3 +210,23 @@ def test_nfs_ports_in_both_preset():
     assert both["nfs"] == [2049, 12049]
     assert probe_port_map("docker-research")["nfs"] == [12049]
     assert probe_port_map("iana")["nfs"] == [2049]
+
+
+def test_nfs_reassembles_fragmented_record():
+    body, _ = nfs.unpack_record(_success(42))
+    first = body[:7]
+    reply = struct.pack("!I", len(first)) + first + nfs.pack_record(body[7:])
+    parsed = nfs.parse_rpc_reply(reply)
+    assert parsed is not None and parsed.xid == 42
+    assert parsed.raw_body == body
+    assert nfs.unpack_record(bytes(4 * 64) + reply)[1]
+    assert nfs.parse_rpc_reply(reply[:-1]) is None
+
+
+def test_nfs_rejects_incomplete_or_unknown_rpc_reply_unions():
+    header = struct.pack("!II", 42, nfs.MSG_REPLY)
+    assert nfs.parse_rpc_reply(nfs.pack_record(header + struct.pack("!I", 2))) is None
+    assert nfs.parse_rpc_reply(nfs.pack_record(header + struct.pack("!II", 1, 1))) is None
+    denied = nfs.parse_rpc_reply(nfs.pack_record(header + struct.pack("!III", 1, 1, 1)))
+    assert denied is not None and denied.accept_stat is None
+    assert nfs.parse_rpc_reply(_prog_mismatch(42)[:-8]) is None
