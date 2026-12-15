@@ -33,9 +33,10 @@ honeypot-auditor --help     # -h, --help, or /help
 honeypot-auditor --version
 ```
 
-Editable from clone:
+From a clone, switch to the documented release before installing in editable mode.
 
 ```bash
+git switch --detach v1.4.1
 pip install -e ".[full,dev,security]"
 make test-cov && make lint && make security
 ```
@@ -122,7 +123,7 @@ docs/                   GitHub Pages site + llms/agents briefs
 
 Animated GIFs (authorized lab captures):
 
-- https://mziqudhd92.github.io/honeypot-auditor/tutorials/dd-honeypot-lab-demo/honeypot-auditor-dd-honeypot-demo.gif (v1.3.0 · dd-honeypot / DataTrap)
+- https://mziqudhd92.github.io/honeypot-auditor/tutorials/dd-honeypot-lab-demo/honeypot-auditor-dd-honeypot-demo.gif (recorded dd-honeypot / DataTrap demo)
 - https://mziqudhd92.github.io/honeypot-auditor/demo/honeypot-auditor-lab-tour-v1.0.0.gif
 - https://mziqudhd92.github.io/honeypot-auditor/demo/honeypot-auditor-cowrie-demo.gif
 - https://mziqudhd92.github.io/honeypot-auditor/demo/honeypot-auditor-dionaea-demo.gif
