@@ -8,6 +8,8 @@ import threading
 from contextlib import suppress
 from typing import Any
 
+from honeypot_auditor.proxy_transport import impacket_via_proxy
+
 logger = logging.getLogger(__name__)
 
 _NTLM_HOOK_LOCK = threading.Lock()
@@ -27,6 +29,42 @@ def optional_impacket():
         return SMBConnection, SessionError
     except ImportError:
         return None, None
+
+
+def open_smb_connection(host: str, port: int, *, timeout: int) -> Any:
+    """Create an SMBConnection with negotiate; honors SOCKS ``--proxy``."""
+    SMBConnection, _SessionError = optional_impacket()
+    if SMBConnection is None:
+        raise ImportError("impacket not installed")
+    with impacket_via_proxy():
+        return SMBConnection(host, host, sess_port=port, timeout=timeout)
+
+
+def _looks_like_broken_ntlmv2_target_info(exc: BaseException) -> bool:
+    """Dionaea-style SMB1 faces return Type-2 with empty TargetInfo; NTLMv2 then unpacks 0 bytes."""
+    msg = str(exc).lower()
+    return "unpack requires a buffer of" in msg or "targetinfo" in msg or "av_pairs" in msg
+
+
+def smb_login(conn: Any, user: str, password: str) -> None:
+    """Authenticate; fall back to SMB1 ``login_standard`` when NTLMv2 TargetInfo is truncated.
+
+    Modern ``SMBConnection.login`` prefers extended security. Low-interaction SMB1
+    façades (notably Dionaea) often negotiate ``NT LM 0.12`` and emit a Type-2
+    challenge with empty TargetInfoFields — impacket then raises ``struct.error``
+    while building NTLMv2. ``login_standard`` still completes against those faces.
+    """
+    try:
+        conn.login(user, password)
+        return
+    except Exception as exc:
+        if not _looks_like_broken_ntlmv2_target_info(exc):
+            raise
+        server = conn.getSMBServer()
+        login_standard = getattr(server, "login_standard", None)
+        if login_standard is None:
+            raise
+        login_standard(user, password)
 
 
 def _field(obj: Any, key: str, default: Any = b"") -> Any:
@@ -63,9 +101,11 @@ def capture_ntlm_challenge(host: str, port: int, *, timeout: int) -> dict[str, A
         ntlm.getNTLMSSPType3 = _stop_after_type2
         conn = None
         try:
-            conn = SMBConnection(host, host, sess_port=port, timeout=timeout)
+            conn = open_smb_connection(host, port, timeout=timeout)
             try:
-                conn.login("Guest", "hpaudit-invalid")
+                # Guest login is only bait to elicit Type-2; NTLMv2 may fail on
+                # truncated TargetInfo — that still yields a usable challenge.
+                smb_login(conn, "Guest", "hpaudit-invalid")
             except _AbortAuth:
                 pass
             except Exception as exc:
@@ -120,11 +160,11 @@ def probe_pipe_and_ghost_share(
     share = f"hpaudit_{secrets.token_hex(4)}"
     conn = None
     try:
-        conn = SMBConnection(host, host, sess_port=port, timeout=timeout)
+        conn = open_smb_connection(host, port, timeout=timeout)
         login_error = ""
         for user, password in (("", ""), ("Guest", "")):
             try:
-                conn.login(user, password)
+                smb_login(conn, user, password)
                 break
             except Exception as exc:
                 login_error = str(exc)
@@ -201,8 +241,8 @@ def probe_arbitrary_logins(
         label = "low-entropy" if label_i == 0 else "high-entropy"
         conn = None
         try:
-            conn = SMBConnection(host, host, sess_port=port, timeout=timeout)
-            conn.login(user, password)
+            conn = open_smb_connection(host, port, timeout=timeout)
+            smb_login(conn, user, password)
             ok += 1
             notes.append(f"{label}: login accepted")
         except Exception as exc:
@@ -224,21 +264,22 @@ def smb_connection_summary(host: str, port: int, *, timeout: int) -> dict[str, A
     conn = None
     out: dict[str, Any] = {"dialect": "", "native_os": "", "shares": []}
     try:
-        conn = SMBConnection(host, host, sess_port=port, timeout=timeout)
+        conn = open_smb_connection(host, port, timeout=timeout)
+        try:
+            out["dialect"] = str(conn.getDialect() or "")
+        except Exception as exc:
+            out["dialect_error"] = str(exc)
         login_error = ""
         for user, password in (("", ""), ("Guest", "")):
             try:
-                conn.login(user, password)
+                smb_login(conn, user, password)
                 break
             except Exception as exc:
                 login_error = str(exc)
         else:
             out["login_error"] = login_error or "session not established"
+            # Dialect from negotiate is still evidence (SMB1 façades often break NTLMv2).
             return out
-        try:
-            out["dialect"] = str(conn.getDialect() or "")
-        except Exception as exc:
-            out["dialect_error"] = str(exc)
         try:
             out["native_os"] = str(conn.getServerOS() or "")
         except Exception as exc:
@@ -273,7 +314,7 @@ def smb_negotiate_facts(host: str, port: int, *, timeout: int) -> dict[str, Any]
         return {}
     conn = None
     try:
-        conn = SMBConnection(host, host, sess_port=port, timeout=timeout)
+        conn = open_smb_connection(host, port, timeout=timeout)
         smb = conn.getSMBServer()
         dialect = smb.getDialect()
         connection = getattr(smb, "_Connection", {}) or {}

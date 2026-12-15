@@ -434,8 +434,9 @@ confidence, tactical action, threat level). With `-v` / `--verbose` the console 
 | Confirmed Honeypot | ≥60% |
 | Suspected Honeypot | 30–59% |
 | Inconclusive (Low-confidence anomalies detected) | &lt;30% **and** ≥1 unsuppressed triggered tell |
-| Likely Real Host | &lt;30% **and** zero triggered tells |
-| Inconclusive | No attempted probes |
+| Likely Real Host | &lt;30% **and** zero triggered tells (at least one probe attempted) |
+| Service not detected | Every indicator skipped as a wrong-protocol / non-speaker (`not a … speaker` / `not an … speaker`). Transport failures (connection refused, unreachable) stay **Inconclusive**. |
+| Inconclusive | No attempted probes (and not a service-absence skip set) |
 
 ## Confidence
 
@@ -455,7 +456,7 @@ Priority matrix (Honeyscore × Confidence × proxy):
 
 | Action | When |
 |--------|------|
-| `INCONCLUSIVE` | Proxy detected, or &gt;50% skipped |
+| `INCONCLUSIVE` | Proxy detected, &gt;50% skipped, or threat **Service not detected** |
 | `SKIP_TARGET` | Score ≥60%, confidence medium/high, no proxy |
 | `PROCEED_CAUTION` | Ambiguous, low-confidence high score, or anomalies below Suspected |
 | `PIVOT_POSSIBLE` | Score &lt;30%, **no** triggered tells, confidence medium/high |

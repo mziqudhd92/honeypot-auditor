@@ -1,6 +1,6 @@
 ```
 .______________________________________________________________________________.
-|  :: H-AUDITOR :: v1.4.1 :: "DIALING IN... CARRIER DETECTED" ::                |
+|  :: H-AUDITOR :: v1.5.0 :: "DIALING IN... CARRIER DETECTED" ::                |
 |------------------------------------------------------------------------------|
 |  "warez? nah. headers. we trade banners, not bins."                          |
 |  "if it answers any password, it ain't production — it's a lure."            |
@@ -22,17 +22,17 @@
 
 ```
   ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
-  █  >>> LIVE DEMO · v1.4.1 · DD-HONEYPOT · 5 SERVICES · -v / --deep <<<   █
+  █  >>> LIVE DEMO · v1.5.0 · DD-HONEYPOT · 5 SERVICES · -v / --deep <<<   █
   ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
 ```
 
-Follow the [lab tutorial](docs/tutorials/dd-honeypot-lab-demo/TUTORIAL.md) with Honeypot Auditor v1.4.1. The GIF shows the original v1.0.3 recording.
+Follow the [lab tutorial](docs/tutorials/dd-honeypot-lab-demo/TUTORIAL.md) with Honeypot Auditor v1.5.0. The GIF shows the original v1.0.3 recording.
 
-![dd-honeypot (DataTrap) demo for v1.4.1 — SSH, Telnet, MySQL, Redis, PostgreSQL](docs/tutorials/dd-honeypot-lab-demo/honeypot-auditor-dd-honeypot-demo.gif)
+![dd-honeypot (DataTrap) demo for v1.5.0 (original v1.0.3 recording) — SSH, Telnet, MySQL, Redis, PostgreSQL](docs/tutorials/dd-honeypot-lab-demo/honeypot-auditor-dd-honeypot-demo.gif)
 ```
   "five DataTrap faces on loopback: map the ports, run -v, then --deep.
    Honeyscore 100% — Confirmed Honeypot. same fingerprinter, new decoy."
-                        — dd-honeypot lab · v1.4.1 · authorized only
+                        — dd-honeypot lab · v1.5.0 · authorized only
 ```
 
 ```
@@ -121,7 +121,7 @@ honeypot-auditor --target 127.0.0.1
 ```
   ┌─ DEVELOPERS · from source ───────────────────────────────────────────────┐
   │  git clone https://github.com/mziqudhd92/honeypot-auditor.git            │
-  │  cd honeypot-auditor && git switch --detach v1.4.1                       │
+  │  cd honeypot-auditor && git switch --detach v1.5.0                       │
   │  python3 -m venv .venv && source .venv/bin/activate                      │
   │  pip install -e ".[full,dev,security]"                                   │
   │  make test-cov && make lint && make security                             │
@@ -325,25 +325,25 @@ fire alone on multi-lure research stacks.
 | TFTP | UDP | 69 · 1069 | 2 | 12 | [TFTP](docs/strategies/tftp/) |
 | SSDP | UDP | 1900 · 11900 | 1 | 13 | [SSDP](docs/strategies/ssdp/) |
 | DHCP | UDP | 67 · 1067 | 2 | 3 | [DHCP](docs/strategies/dhcp/) |
-| NetBIOS | UDP+TCP | 137,139 · 1139 | 3 | 5 | [NetBIOS](docs/strategies/netbios/) |
+| NetBIOS | UDP+TCP | 137 · 1139 | 3 | 5 | [NetBIOS](docs/strategies/netbios/) |
 | Syslog | UDP+TCP | 514 · 10514 | 1 | 2 | [Syslog](docs/strategies/syslog/) |
 | Modbus TCP | TCP | 502 · 1502 | 2 | 5 | [MODBUS](docs/strategies/modbus/) |
 | SOCKS4/5 | TCP | 1080 · 11080 | 3 | 7 | [SOCKS](docs/strategies/socks/) |
 
 Implicit-TLS faces reuse their cleartext engines over TLS: **IMAPS** 993 · 1993
 (imap) and **POP3S** 995 · 1995 (pop3, incl. the pre-TLS plaintext-banner tell).
-**NFS (v4+)** on TCP/2049, **SNMP over TCP** (RFC 3430; trap faces 162/1162), and **BGP** are new in this
-release (**SOCKS4/5**, **DHCP**, **NetBIOS**, **Syslog**, and **Modbus TCP**
-shipped earlier; SNMP-over-UDP / DNS / NTP / TFTP / SSDP before that).
+NetBIOS session **TCP/139** is reached with `-p 139` (maps to the netbios engine,
+not SMB); presets use NBNS **137** and lab session **1139**.
+
+**1.5.0** highlights: FTP auth walk (anonymous then random), SMB empty-NTLM
+TargetInfo / `login_standard` fallback, and threat **Service not detected** for
+wrong-protocol publishes. Control-plane faces (NFS v4+ TCP/2049, SNMP-over-TCP /
+trap 162·1162, BGP) remain in the inventory from earlier minors.
 
 See [`docs/strategies/`](docs/strategies/) for per-protocol strategy guides and
-[`docs/SCORING.md`](docs/SCORING.md) for fidelity / corroboration. Recent
-expansions: MSSQL / MongoDB / MySQL / Redis / SSDP / SSH / Telnet / FTP — two
-additional tells each; SMTP (`rset_envelope`, `starttls_lie`) and POP3
-(`preauth_uidl`, `command_case`, `pre_tls_banner`); plus report formats
-`--format html|csv|markdown` and wizard/web-UI export downloads. Per-protocol
-guides under [`docs/strategies/`](docs/strategies/) (transport notes:
-[`docs/tcp/`](docs/tcp/), [`docs/udp/`](docs/udp/)).
+[`docs/SCORING.md`](docs/SCORING.md) for fidelity, corroboration, and threat bands.
+Report formats include `--format html|csv|markdown|stix|misp` plus wizard/web-UI
+exports. Transport notes: [`docs/tcp/`](docs/tcp/), [`docs/udp/`](docs/udp/).
 
 ---
 
@@ -401,6 +401,6 @@ Vuln reports → [SECURITY.md](SECURITY.md)
 
 ```
 .------------------------------------------------------------------------------.
-|  h0n3yp0t 4ud1t0r · v1.4.1 · spread headers not malware · EOF · NO CARRIER   |
+|  h0n3yp0t 4ud1t0r · v1.5.0 · spread headers not malware · EOF · NO CARRIER   |
 '------------------------------------------------------------------------------'
 ```

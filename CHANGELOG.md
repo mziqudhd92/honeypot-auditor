@@ -6,6 +6,51 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Treat ``not an … speaker`` skips the same as ``not a … speaker`` for
+  **Service not detected** (SNMP, NTP, SSDP, NFS, …). Transport failures
+  (connection refused, unreachable) stay **Inconclusive**.
+- SMB / SMTP / Postgres honor ``--safe-mode``: handshake-only; skip auth, IPC,
+  ghost-share, open-relay, and password payloads.
+- SDK ``Auditor(preset="deception-audit")`` maps to ``both`` + deep like the CLI.
+- Docs: active strategy slots are **97** (non-empty axes), not 111 keys; ``-p 139``
+  → NetBIOS (not SMB).
+
+### Changed
+
+- Extend ``PORT_FAMILY`` / ``LEGACY_DB_ICS_FAMILIES`` for docker, kubernetes, IPP,
+  memcached, NTP, TFTP, SSDP, PPTP, DHCP, NetBIOS, git, SIP, and lab faces so
+  ``sudden_buffet`` does not drop them as ``other``.
+- Docs sync: threat **Service not detected** in scoring/agents/llms/Pages;
+  SMB/SMTP/Postgres/FTP safe-mode + FTP auth walk + SMB empty-TargetInfo guides;
+  NetBIOS preset ports ``137 · 1139`` (``-p 139`` → netbios); deception-audit
+  documented as both+deep for CLI and SDK.
+
+### Security
+
+- Route SMB (impacket), FTP (`ftplib`), and SMTP (`smtplib`) through SOCKS when
+  ``--proxy`` is set (no direct-TCP egress bypass).
+- SMB ``--safe-mode`` negotiate-only — no Guest NTLM SESSION_SETUP.
+- Local UI exposes handshake-only **Safe mode**.
+- SDK refuses hostname + proxy without ``proxy_allow_local_dns`` (matches CLI).
+
+## [1.5.0] - 2026-12-15
+
+### Fixed
+
+- FTP auth walk always tries a random credential after anonymous, so Dionaea-style
+  faces that accept anonymous no longer short-circuit before the arbitrary-auth hit.
+- SMB login falls back to `login_standard` when NTLMv2 fails on Type-2 challenges
+  with empty TargetInfoFields (common incomplete SMB1 façades such as Dionaea).
+- Non-RESP Redis (and other empty/unrecognized publishes) report threat level
+  **Service not detected** instead of a low honeyscore.
+
+### Changed
+
+- Docs inventory aligned to **37** engines · **97** strategy slots · **300**
+  indicators across README, Pages, scoring, agents/llms briefs, and strategy hubs.
+
 ## [1.4.1] - 2026-12-10
 
 - Remove the `sensor-log` subcommand.
@@ -22,6 +67,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 - Validate SNMP BER boundaries and keep raw frames out of TCP and notification
   reports. Restrict Syslog UDP replies to the probed endpoint and skip writes
   to Syslog collectors in safe mode.
+
+- Added `sensor-log` to identify observed protocols from local Cowrie and OpenCanary JSON Lines exports, plus RTSP activity from IoT Honeypot and IRC activity from qeeqbox honeypots.
 
 - The local UI lists protocols and ports from the installed presets. Audit requests
   use a per-launch token and same-origin checks. Busy audits return 429 and

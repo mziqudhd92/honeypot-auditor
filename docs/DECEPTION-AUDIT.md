@@ -33,6 +33,15 @@ Remediation: add connection limits / scheduling jitter so RTTs vary under parall
 
 ## Preset: deception-audit
 
-Enables deep probes, verbose output, and deception-focused port map. Pair with `--signature-pack community` only after reviewing pack contents.
+CLI and SDK alias for **`--preset both` + `--deep`** (unless `--safe-mode` is
+set). It is not a separate port map — `probe_port_map` only accepts
+`both` / `iana` / `docker-research`. Pair with `--signature-pack community` only
+after reviewing pack contents.
 
-See [SCORING.md](SCORING.md) for weight tables.
+```python
+from honeypot_auditor import Auditor
+Auditor(target="127.0.0.1", preset="deception-audit").run()  # → both + deep
+```
+
+See [SCORING.md](SCORING.md) for weight tables and threat bands (including
+**Service not detected**).

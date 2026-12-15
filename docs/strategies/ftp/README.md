@@ -8,7 +8,7 @@ Synology/OpenCanary-class banners.
 
 | Strategy | Axis |
 |----------|------|
-| **arbitrary_auth** | Stock decoy login (`test` / anonymous lure) |
+| **arbitrary_auth** | Stock decoy login · anonymous then random credential walk |
 | **state_nonpersist** | PASV mismatch · canned 530 · STOR/SIZE · FEAT/PWD desert · QUIT zombie |
 | **static_signature** | Stock 220 · SYST L8 · PORT bounce · FEAT capability lie |
 
@@ -16,7 +16,7 @@ Synology/OpenCanary-class banners.
 
 | ID | Trigger |
 |----|---------|
-| `ftp.arbitrary_auth` | Stock decoy credentials accepted |
+| `ftp.arbitrary_auth` | Stock decoy or random credentials accepted (after anonymous when offered) |
 | `ftp.auth_lure` | Canned 331/530 auth dialogue |
 | `ftp.persist` | Upload / SIZE does not persist across reconnect |
 | `ftp.banner` | Stock 220 / SYST lure |
@@ -27,7 +27,13 @@ Synology/OpenCanary-class banners.
 
 ## Non-destructive policy
 
-Ephemeral STOR of probe payloads only; never retains malware samples.
+Ephemeral STOR of probe payloads only; never retains malware samples. Auth walk
+always tries a random credential after anonymous so Dionaea-style faces that
+accept anonymous still hit arbitrary-auth.
+
+## Safe mode
+
+`--safe-mode` / `safe_mode`: 220 banner only (`ftp.banner`). No USER/PASS or STOR.
 
 ## Ports
 

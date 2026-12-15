@@ -37,7 +37,7 @@ scored tells (**300** basic total: 298 engine table + 2 C2 HTTP).
 ## `-p` extras
 
 `-p` maps well-known extras the same way: `443`/`8443` → HTTP (TLS),
-`8080`/`3128` → HTTP proxy, `139` → SMB, `993`/`1993` → IMAP (TLS/IMAPS),
+`8080`/`3128` → HTTP proxy, `139` → NetBIOS, `993`/`1993` → IMAP (TLS/IMAPS),
 `8883`/`18883` → MQTT (TLS/MQTTS), `161`/`1161`/`10161`/`162`/`1162` → SNMP (UDP+TCP),
 `53`/`15353` → DNS (UDP+TCP), `123`/`1123` → NTP (UDP), `69`/`1069` → TFTP (UDP),
 `1900`/`11900` → SSDP (UDP), `9200`/`19200` → Elasticsearch,

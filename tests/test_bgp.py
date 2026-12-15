@@ -193,3 +193,21 @@ def test_bgp_stock_lure_gated():
     by_id = {i.id: i for i in inds}
     assert by_id["bgp.version_facade"].triggered
     assert by_id["bgp.version_facade"].requires_corroboration is True
+
+
+def test_bgp_extended_optional_parameters_and_inconsistent_lengths():
+    body = bgp.build_open()[bgp.BGP_HEADER_LEN : -1]
+    options = b"\x02\x00\x02\x01\x00"
+    extended = body + bytes((1, 255)) + struct.pack("!H", len(options)) + options
+    parsed = bgp.parse_open(extended)
+    assert parsed is not None and parsed["opt_params"] == options
+    assert bgp.parse_open(extended[:-1]) is None
+    assert bgp.parse_open(extended + b"\x00") is None
+
+
+def test_bgp_incomplete_open_does_not_produce_a_verdict():
+    peer = _open_msg()
+    for partial in (peer[:8], peer[:-1]):
+        indicators, script = _run([partial])
+        assert all(i.skipped and not i.triggered for i in indicators)
+        assert len(script.calls) == 1

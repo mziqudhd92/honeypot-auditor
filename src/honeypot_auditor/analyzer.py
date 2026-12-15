@@ -402,6 +402,10 @@ def threat_level(
 ) -> str:
     attempted = [i for i in indicators if not i.skipped]
     if not attempted:
+        # Empty docker publishes / wrong protocol (e.g. "not a Redis RESP speaker")
+        # are absences — not weak honeypot findings.
+        if indicators and all(_is_service_absent_skip(i) for i in indicators):
+            return THREAT_LEVELS["not_detected"]
         return THREAT_LEVELS["inconclusive"]
     effective = score if scoped_score is None else max(score, scoped_score)
     if effective >= THREAT_CONFIRMED:
@@ -471,6 +475,21 @@ def _is_never_applicable_skip(ind: Indicator) -> bool:
     return any(marker in reason for marker in _NEVER_APPLICABLE_SKIP_MARKERS)
 
 
+def _is_service_absent_skip(ind: Indicator) -> bool:
+    """True when the skip means the requested protocol never spoke on that port.
+
+    Matches wrong-protocol publishes (``not a Redis RESP speaker``,
+    ``not an SNMP BER speaker``). Transport failures (connection refused,
+    unreachable, …) stay inconclusive — a dark host is not a protocol absence.
+    """
+    if not ind.skipped:
+        return False
+    reason = f"{ind.skip_reason or ''} {ind.detail or ''}".lower()
+    if "speaker" not in reason:
+        return False
+    return "not a " in reason or "not an " in reason
+
+
 def collect_proxy_evidence(indicators: list[Indicator]) -> list[str]:
     """Gather reverse-proxy/CDN evidence from HTTP indicator wire captures."""
     from honeypot_auditor.httpwire import parse_header_map
@@ -532,6 +551,11 @@ def compute_tactical_action(
     relevant = [i for i in indicators if not _is_never_applicable_skip(i)]
     attempted = [i for i in relevant if not i.skipped]
     triggered = [i for i in attempted if i.triggered and not i.suppressed]
+    if threat_level == "Service not detected":
+        return (
+            "INCONCLUSIVE",
+            "Requested service not detected on target port(s).",
+        )
     if not attempted or threat_level == "Inconclusive" or threat_level.startswith("Inconclusive ("):
         denom = max(len(relevant), 1)
         skipped_ratio = sum(1 for i in relevant if i.skipped) / denom

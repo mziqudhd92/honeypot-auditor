@@ -406,6 +406,35 @@ def test_connection_summary_login_refused(summary_server, monkeypatch):
     out = smbutil.smb_connection_summary("h", 445, timeout=1)
     assert "guest disabled" in out["login_error"]
     assert out["shares"] == []
+    # Negotiate dialect is still evidence when SESSION_SETUP fails.
+    assert out["dialect"] == str(0x0311)
+
+
+def test_smb_login_falls_back_to_login_standard_on_empty_target_info():
+    class _Unpack(Exception):
+        def __str__(self) -> str:
+            return "unpack requires a buffer of 2 bytes"
+
+    class _Server:
+        def __init__(self) -> None:
+            self.standard_calls: list[tuple[str, str]] = []
+
+        def login_standard(self, user: str, password: str) -> None:
+            self.standard_calls.append((user, password))
+
+    class _Conn:
+        def __init__(self) -> None:
+            self.server = _Server()
+
+        def login(self, user: str, password: str) -> None:
+            raise _Unpack()
+
+        def getSMBServer(self):
+            return self.server
+
+    conn = _Conn()
+    smbutil.smb_login(conn, "Guest", "")
+    assert conn.server.standard_calls == [("Guest", "")]
 
 
 def test_connection_summary_filters_share_names(summary_server, monkeypatch):

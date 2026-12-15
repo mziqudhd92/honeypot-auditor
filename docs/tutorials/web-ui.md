@@ -28,10 +28,10 @@ pip install "honeypot-auditor[full]"
 honeypot-auditor --version   # check which release is installed
 ```
 
-To run this guide from a git checkout, switch to `v1.4.1` before installing.
+To run this guide from a git checkout, switch to `v1.5.0` before installing.
 
 ```bash
-git switch --detach v1.4.1
+git switch --detach v1.5.0
 pip install -e ".[full]"
 ```
 
@@ -75,7 +75,9 @@ Fill in the form and press **Run audit**:
 5. **Deep probes** — enables the six extra detection axes (shell semantics, OS
    coherence, FSM fuzz, …). More intrusive: only on targets you are cleared to
    test.
-6. **Target is public & I am authorized** — required checkbox for public IPs.
+6. **Safe mode** — handshake-only probes (no auth / writes). Disables deep when
+   both are checked, matching CLI `--safe-mode`.
+7. **Target is public & I am authorized** — required checkbox for public IPs.
    The server refuses public targets without it (HTTP 403), exactly like the
    CLI's `--confirm-authorized`.
 
@@ -177,8 +179,8 @@ with urlopen(request) as result:
     print(json.load(result)["audit_id"])
 ```
 
-Send JSON booleans for `deep` and `confirm_authorized`. Both default to
-`false`. HTTP 403 indicates a token, origin, or target authorization failure.
+Send JSON booleans for `deep`, `safe_mode`, and `confirm_authorized`. All
+default to `false`. HTTP 403 indicates a token, origin, or target authorization failure.
 A request body larger than 64 KiB returns 413. An occupied audit slot returns
 429. The local server accepts up to 16 connection handlers and returns 503
 at capacity. Retry after the active work finishes.

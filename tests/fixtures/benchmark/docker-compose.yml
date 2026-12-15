@@ -8,7 +8,7 @@ name: honeypot-auditor-benchmark
 
 services:
   cowrie:
-    image: cowrie/cowrie:latest
+    image: cowrie/cowrie:latest@sha256:062e773fdf1ad14ccc009126d1f777881164ed5c8f3f1a6832b345ba2d62894c
     container_name: hpaudit-cowrie
     ports:
       - "127.0.0.1:8022:2222/tcp"
@@ -16,7 +16,7 @@ services:
     restart: unless-stopped
 
   dionaea:
-    image: dinotools/dionaea:latest
+    image: dinotools/dionaea:latest@sha256:6f06d0a6035c865cb60ef51bd96ff3b1f25ee4bfcd852dad3f551bc2d93464ca
     container_name: hpaudit-dionaea
     ports:
       - "127.0.0.1:8021:21/tcp"
@@ -30,7 +30,7 @@ services:
 
   # Clean baseline control — should not score as a honeypot
   nginx:
-    image: nginx:1.27-alpine
+    image: nginx:1.27-alpine@sha256:65645c7bb6a0661892a8b03b89d0743208a18dd2f3f17a54ef4b76fb8e2f2a10
     container_name: hpaudit-nginx
     ports:
       - "127.0.0.1:8088:80/tcp"

@@ -183,3 +183,39 @@ def test_subnet_csv_neutralizes_formula_injection(tmp_path):
     header, host_row = rows[0], rows[1]
     assert host_row[header.index("target")].startswith("'=")
     assert host_row[header.index("threat_level")].startswith("'@")
+
+
+def test_atomic_write_preserves_previous_report_on_error(tmp_path):
+    from honeypot_auditor.reporters.json_export import write_owner_only
+
+    dest = tmp_path / "report"
+    dest.write_text("original")
+    with pytest.raises(UnicodeEncodeError):
+        write_owner_only(dest, chr(0xD800))
+    assert dest.read_text() == "original"
+    assert list(tmp_path.iterdir()) == [dest]
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX file modes and symlinks")
+def test_private_report_is_replaced_atomically(tmp_path, monkeypatch):
+    from honeypot_auditor.reporters.json_export import write_owner_only
+
+    dest = tmp_path / "report"
+    dest.write_text("public")
+    dest.chmod(0o644)
+    replace = os.replace
+
+    def check_before_replace(src, dst):
+        assert src.parent == dest.parent and stat.S_IMODE(src.stat().st_mode) == 0o600
+        assert src.read_text() == "private" and dst.read_text() == "public"
+        replace(src, dst)
+
+    with monkeypatch.context() as scoped:
+        scoped.setattr(os, "replace", check_before_replace)
+        write_owner_only(dest, "private")
+    assert dest.read_text() == "private" and stat.S_IMODE(dest.stat().st_mode) == 0o600
+    link = tmp_path / "link"
+    link.symlink_to(dest)
+    write_owner_only(link, "new")
+    assert not link.is_symlink() and link.read_text() == "new"
+    assert dest.read_text() == "private"

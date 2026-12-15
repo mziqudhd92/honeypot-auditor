@@ -28,7 +28,27 @@ from honeypot_auditor.config import (
 from honeypot_auditor.models import Indicator, optional_import, skipped_indicator
 from honeypot_auditor.netutil import closed_reason, is_non_routable_ip, parse_ftp_pasv_host
 from honeypot_auditor.probes.common import is_safe_mode, random_creds, skip_suite
-from honeypot_auditor.settings import get_settings
+from honeypot_auditor.proxy_transport import create_connection
+from honeypot_auditor.settings import effective_proxy_url, get_settings
+
+
+def _ftp_connect(ftplib: Any, host: str, port: int) -> Any:
+    """Connect; when ``--proxy`` is set, use SOCKS (ftplib has no native proxy)."""
+    timeout = get_settings().timeout_seconds
+    ftp = ftplib.FTP()  # nosec B321
+    if not effective_proxy_url():
+        ftp.connect(host, port, timeout=timeout)
+        return ftp
+    ftp.timeout = timeout
+    sock = create_connection(host, port, timeout)
+    ftp.sock = sock
+    ftp.af = sock.family
+    ftp.host = host
+    ftp.port = port
+    encoding = getattr(ftp, "encoding", "utf-8") or "utf-8"
+    ftp.file = sock.makefile("r", encoding=encoding)
+    ftp.welcome = ftp.getresp()
+    return ftp
 
 _FTP_SKIP = (
     ("ftp.persist", "FTP upload does not persist across reconnect", "state_nonpersist"),
@@ -82,8 +102,7 @@ def probe_ftp(host: str, port: int) -> list[Indicator]:
 
     try:
         # FTP is intentionally the protocol under audit; only synthetic credentials are used.
-        ftp = ftplib.FTP()  # nosec B321
-        ftp.connect(host, port, timeout=get_settings().timeout_seconds)
+        ftp = _ftp_connect(ftplib, host, port)
         welcome = ftp.getwelcome() or ""
         desert_hit, desert_evidence = _ftp_desert_probe(ftp)
         ftp, welcome, login_ok, auth_kind, login_user, login_pass, user_resp, pass_resp = (
@@ -255,8 +274,7 @@ def probe_ftp(host: str, port: int) -> list[Indicator]:
     verify_notes: list[str] = []
     try:
         # FTP is intentionally the protocol under audit; only synthetic credentials are used.
-        ftp2 = ftplib.FTP()  # nosec B321
-        ftp2.connect(host, port, timeout=get_settings().timeout_seconds)
+        ftp2 = _ftp_connect(ftplib, host, port)
         _ftp_login(ftp2, login_user, login_pass)
         ftp2.timeout = get_settings().timeout_seconds
         with suppress(Exception):
@@ -394,8 +412,7 @@ def probe_ftp(host: str, port: int) -> list[Indicator]:
 
 def _ftp_open(ftplib: Any, host: str, port: int) -> tuple[Any, str]:
     # FTP is intentionally the protocol under audit; only synthetic credentials are used.
-    ftp = ftplib.FTP()  # nosec B321
-    ftp.connect(host, port, timeout=get_settings().timeout_seconds)
+    ftp = _ftp_connect(ftplib, host, port)
     ftp.timeout = get_settings().timeout_seconds
     return ftp, ftp.getwelcome() or ""
 
@@ -411,28 +428,83 @@ def _ftp_close(ftp: Any) -> None:
 def _ftp_walk_auth(
     ftplib: Any, host: str, port: int, ftp: Any, welcome: str
 ) -> tuple[Any, str, bool, str, str, str, str, str]:
-    """Anonymous, then random, then a short stock decoy list (test with empty password, …)."""
+    """Anonymous, then always random (any-password), then stock decoy lures.
+
+    Many FTP façades (e.g. Dionaea) accept both anonymous *and* arbitrary
+    credentials. Stopping at the first anonymous success hid the any-password
+    tell, so random is always attempted afterward on a fresh control channel.
+    """
     rand_user, rand_pass = random_creds()
-    attempts: list[tuple[str, str, str]] = [
-        ("anonymous", "anonymous", "guest@"),
-        ("random", rand_user, rand_pass),
-        *(("lure", u, p) for u, p in FTP_LURE_ACCOUNTS),
-    ]
     user_blob = ""
     # This is a protocol response transcript, not a credential.
     pass_blob = ""  # nosec B105
-    for kind, user, password in attempts:
+    anonymous_ok = False
+
+    def _append(user_resp: str, pass_resp: str) -> None:
+        nonlocal user_blob, pass_blob
+        user_blob = f"{user_blob}\n{user_resp}".strip()
+        pass_blob = f"{pass_blob}\n{pass_resp}".strip()
+
+    def _fresh() -> Any:
+        nonlocal ftp, welcome
+        if ftp is not None:
+            _ftp_close(ftp)
+            ftp = None
+        ftp, w = _ftp_open(ftplib, host, port)
+        welcome = welcome or w
+        return ftp
+
+    def _ensure() -> Any:
+        nonlocal ftp, welcome
         if ftp is None:
             ftp, w = _ftp_open(ftplib, host, port)
             welcome = welcome or w
-        user_resp, pass_resp, ok = _ftp_try_login(ftp, user, password)
-        user_blob = f"{user_blob}\n{user_resp}".strip()
-        pass_blob = f"{pass_blob}\n{pass_resp}".strip()
+        return ftp
+
+    # 1) Anonymous — record evidence, but do not treat success as final.
+    _ensure()
+    user_resp, pass_resp, ok = _ftp_try_login(ftp, "anonymous", "guest@")
+    _append(user_resp, pass_resp)
+    if ok:
+        anonymous_ok = True
+        _fresh()
+    elif _ftp_session_dead(user_resp, pass_resp):
+        _ftp_close(ftp)
+        ftp = None
+
+    # 2) Random credentials — any-password façades must score here even when
+    # anonymous also worked.
+    _ensure()
+    user_resp, pass_resp, ok = _ftp_try_login(ftp, rand_user, rand_pass)
+    _append(user_resp, pass_resp)
+    if ok:
+        return ftp, welcome, True, "random", rand_user, rand_pass, user_blob, pass_blob
+    if _ftp_session_dead(user_resp, pass_resp):
+        _ftp_close(ftp)
+        ftp = None
+
+    # 3) Anonymous-only open FTP (real-ish) — re-login for the rest of the probe.
+    if anonymous_ok:
+        _fresh()
+        user_resp, pass_resp, ok = _ftp_try_login(ftp, "anonymous", "guest@")
+        _append(user_resp, pass_resp)
         if ok:
-            return ftp, welcome, True, kind, user, password, user_blob, pass_blob
+            return ftp, welcome, True, "anonymous", "anonymous", "guest@", user_blob, pass_blob
         if _ftp_session_dead(user_resp, pass_resp):
             _ftp_close(ftp)
             ftp = None
+
+    # 4) Stock decoy accounts (only when anonymous + random both failed).
+    for user, password in FTP_LURE_ACCOUNTS:
+        _ensure()
+        user_resp, pass_resp, ok = _ftp_try_login(ftp, user, password)
+        _append(user_resp, pass_resp)
+        if ok:
+            return ftp, welcome, True, "lure", user, password, user_blob, pass_blob
+        if _ftp_session_dead(user_resp, pass_resp):
+            _ftp_close(ftp)
+            ftp = None
+
     return ftp, welcome, False, "", "", "", user_blob, pass_blob
 
 
@@ -699,8 +771,7 @@ def _probe_ftp_safe(host: str, port: int) -> list[Indicator]:
     welcome = ""
     try:
         # FTP is intentionally the protocol under audit; only synthetic credentials are used.
-        ftp = ftplib.FTP()  # nosec B321
-        ftp.connect(host, port, timeout=get_settings().timeout_seconds)
+        ftp = _ftp_connect(ftplib, host, port)
         welcome = ftp.getwelcome() or ""
         ftp.quit()
     except Exception as exc:

@@ -1,6 +1,6 @@
 # CLI reference
 
-This reference covers [Honeypot Auditor 1.4.1](https://github.com/mziqudhd92/honeypot-auditor/releases/tag/v1.4.1).
+This reference covers [Honeypot Auditor 1.5.0](https://github.com/mziqudhd92/honeypot-auditor/releases/tag/v1.5.0).
 
 The `honeypot-auditor` CLI provides the `wizard`, `serve`, and `check-sig` subcommands.
 
@@ -25,7 +25,7 @@ Authorization: any **public** target (single host or CIDR) requires
 | `-n` / `--with-nmap` | off | Optional Nmap `-sV` / NSE phase |
 | `-v` / `--verbose` | off | Strategy breakdown, matrix, indicator table, notes |
 | `--deep` | off | Advanced axes — [DEEP.md](DEEP.md); disabled by `--safe-mode` |
-| `--safe-mode` | off | Handshake-only probes; disables deep shell/path/auth |
+| `--safe-mode` | off | Handshake-only probes; disables deep shell/path/auth (SMB/SMTP/Postgres/FTP skip credential and write paths) |
 | `--profile` | `audit` | `audit` · `blend` · `safe` |
 | `--timeout` | `3.0` | Socket timeout (seconds) |
 | `--scan-concurrency` | `8` | Parallel hosts for CIDR scans |

@@ -30,6 +30,32 @@ def test_smb_skipped_without_impacket():
     }
 
 
+@patch.object(smb, "is_safe_mode", return_value=True)
+@patch.object(smb, "collect_ntlm_challenges")
+@patch.object(smb, "capture_ntlm_challenge")
+@patch.object(
+    smb,
+    "smb_negotiate_facts",
+    return_value={"dialect": "SMB 2.1", "native_os": "Windows Server"},
+)
+@patch.object(smb, "optional_impacket", return_value=(MagicMock(), MagicMock()))
+def test_smb_safe_mode_skips_auth_and_session_setup(
+    _imp, _facts, mock_capture, mock_collect, _safe
+):
+    inds = smb.probe_smb("127.0.0.1", 445)
+    by_id = {i.id: i for i in inds}
+    mock_capture.assert_not_called()
+    mock_collect.assert_not_called()
+    assert by_id["smb.arbitrary_auth"].skipped
+    assert "safe-mode" in by_id["smb.arbitrary_auth"].skip_reason
+    assert by_id["smb.ntlm_challenge"].skipped
+    assert by_id["smb.bogus_pipe"].skipped
+    assert by_id["smb.ghost_share"].skipped
+    assert by_id["smb.stock_shares"].skipped
+    assert not by_id["smb.dialect"].skipped
+    assert "SESSION_SETUP" in by_id["smb.silent_accept"].detail
+
+
 @patch.object(smb, "probe_arbitrary_logins", return_value=(0, ["low-entropy: rejected"]))
 @patch.object(
     smb,
@@ -134,6 +160,58 @@ def test_smb_framing_anomaly_on_open_port(_imp, _summary, mock_tcp):
     assert by_id["smb.arbitrary_auth"].skipped
     assert not by_id["smb.silent_accept"].triggered
 
+
+@patch.object(
+    smb,
+    "probe_arbitrary_logins",
+    return_value=(2, ["low-entropy: login accepted", "high-entropy: login accepted"]),
+)
+@patch.object(
+    smb,
+    "probe_pipe_and_ghost_share",
+    return_value=(
+        (STATUS_OBJECT_NAME_NOT_FOUND, "ok", False),
+        (STATUS_BAD_NETWORK_NAME, "ok", False),
+    ),
+)
+@patch.object(
+    smb,
+    "capture_ntlm_challenge",
+    return_value={"challenge": b"\xaa" * 8, "target_info": b""},
+)
+@patch.object(smb, "collect_ntlm_challenges", return_value=[b"\xaa" * 8, b"\xaa" * 8])
+@patch.object(
+    smb,
+    "smb_connection_summary",
+    return_value={
+        "dialect": "NT LM 0.12",
+        "native_os": "Windows 5.1",
+        "shares": [],
+    },
+)
+@patch.object(smb, "optional_impacket", return_value=(MagicMock(), MagicMock()))
+def test_smb_dionaea_like_smb1_ntlm_facade(
+    _imp, _summary, _challenges, _capture, _pipe_ghost, _auth
+):
+    """SMB1 + empty TargetInfo + static challenge + any-password → confirmed path."""
+    inds = smb.probe_smb("127.0.0.1", 445)
+    by_id = {i.id: i for i in inds}
+    assert by_id["smb.dialect"].triggered
+    assert by_id["smb.ntlm_challenge"].triggered
+    assert "TargetInfo" in by_id["smb.ntlm_challenge"].detail
+    assert by_id["smb.ntlm_challenge"].fidelity == "high"
+    assert by_id["smb.arbitrary_auth"].triggered
+    report = build_report(
+        target="127.0.0.1",
+        resolved_ip="127.0.0.1",
+        ports={"smb": [445]},
+        indicators=inds,
+        notes=[],
+        started_at="",
+        finished_at="",
+    )
+    assert report.score >= 60.0
+    assert report.threat_level == "Confirmed Honeypot"
 
 @patch.object(smb, "_tcp_accepts", return_value=True)
 @patch.object(

@@ -23,7 +23,8 @@ from honeypot_auditor.config import (
 )
 from honeypot_auditor.models import Indicator, optional_import
 from honeypot_auditor.netutil import closed_reason
-from honeypot_auditor.probes.common import random_creds, skip_suite
+from honeypot_auditor.probes.common import is_safe_mode, random_creds, skip_suite
+from honeypot_auditor.proxy_transport import create_connection
 from honeypot_auditor.settings import get_settings
 
 _SMTP_SKIP = (
@@ -56,6 +57,49 @@ def probe_smtp(host: str, port: int) -> list[Indicator]:
     auth_err = ""
     try:
         smtp, greeting, ehlo_text = _smtp_open(smtplib, host, port)
+        identity_blob = f"{greeting}\n{ehlo_text}"
+        identity_hit = match_smtp_placeholder_identity(identity_blob)
+
+        if is_safe_mode():
+            tls_code, tls_error = 0, ""
+            if "starttls" in ehlo_text.lower():
+                tls_code, tls_error = _smtp_starttls_probe(
+                    host, port, get_settings().timeout_seconds
+                )
+            tls_hit = match_smtp_starttls_lie(ehlo_text, tls_code, tls_error)
+            with suppress(Exception):
+                smtp.quit()
+            reason = "safe-mode: handshake-only probe"
+            out: list[Indicator] = []
+            for iid, title, cat in _SMTP_SKIP:
+                if iid == "smtp.identity":
+                    out.append(
+                        Indicator(
+                            id=iid,
+                            title=title,
+                            category=cat,
+                            triggered=bool(identity_hit),
+                            protocol="smtp",
+                            detail=identity_hit or (identity_blob.strip()[:240] or "(no greeting)"),
+                            evidence=identity_blob[:800],
+                        )
+                    )
+                elif iid == "smtp.starttls_lie":
+                    out.append(
+                        Indicator(
+                            id=iid,
+                            title=title,
+                            category=cat,
+                            triggered=bool(tls_hit),
+                            protocol="smtp",
+                            detail=tls_hit
+                            or "STARTTLS handshake completed, was refused, or was not advertised",
+                            evidence=f"STARTTLS → {tls_code}; tls_error={tls_error!r}",
+                        )
+                    )
+                else:
+                    out.extend(skip_suite(((iid, title, cat),), reason, protocol="smtp"))
+            return out
 
         user, password = random_creds()
         try:
@@ -87,8 +131,6 @@ def probe_smtp(host: str, port: int) -> list[Indicator]:
             tls_code, tls_error = _smtp_starttls_probe(host, port, get_settings().timeout_seconds)
         tls_hit = match_smtp_starttls_lie(ehlo_text, tls_code, tls_error)
         accepted = 200 <= int(code) < 300
-        identity_blob = f"{greeting}\n{ehlo_text}"
-        identity_hit = match_smtp_placeholder_identity(identity_blob)
         envelope_hit = match_smtp_lost_envelope(mail_code, code, _smtp_text(msg))
         return [
             Indicator(
@@ -185,12 +227,24 @@ def _smtp_reply(ret: object, default_code: int = 0) -> tuple[int, object]:
     return default_code, ret
 
 
+def _smtp_bind_proxy_socket(smtp) -> None:
+    """Route smtplib connects through SOCKS when ``--proxy`` is set."""
+    timeout = get_settings().timeout_seconds
+
+    def _get_socket(host: str, port: int, sock_timeout: float | None):
+        to = float(sock_timeout) if sock_timeout is not None else float(timeout)
+        return create_connection(host, port, to)
+
+    smtp._get_socket = _get_socket  # type: ignore[method-assign]
+
+
 def _smtp_open(smtplib, host: str, port: int):
     """Connect and greet. local_hostname skips smtplib's eager socket.getfqdn()."""
     smtp = smtplib.SMTP(
         timeout=get_settings().timeout_seconds,
         local_hostname=SMTP_HELO,
     )
+    _smtp_bind_proxy_socket(smtp)
     _code, greet_msg = smtp.connect(host, port)
     greeting = _smtp_text(greet_msg)
     ehlo_text = ""
@@ -279,6 +333,7 @@ def _smtp_starttls_probe(host: str, port: int, timeout: float) -> tuple[int, str
     wrapped = None
     try:
         st = smtplib.SMTP(timeout=timeout, local_hostname=SMTP_HELO)
+        _smtp_bind_proxy_socket(st)
         st.connect(host, port)
         try:
             st.ehlo(SMTP_HELO)

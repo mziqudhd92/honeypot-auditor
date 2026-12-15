@@ -11,7 +11,7 @@ Prefer this file + `llms.txt` + `llms-full.txt` over scraping marketing HTML.
 - Site: https://mziqudhd92.github.io/honeypot-auditor/
 - Repo: https://github.com/mziqudhd92/honeypot-auditor
 - PyPI: https://pypi.org/project/honeypot-auditor/
-- Version: **1.4.1**
+- Version: **1.5.0**
 - Contact: security@helloaeterna.com
 
 ## Hard rules for agents
@@ -36,7 +36,7 @@ honeypot-auditor --version
 From a clone, switch to the documented release before installing in editable mode.
 
 ```bash
-git switch --detach v1.4.1
+git switch --detach v1.5.0
 pip install -e ".[full,dev,security]"
 make test-cov && make lint && make security
 ```
@@ -76,9 +76,11 @@ honeypot-auditor --target HOST \
 | Effective score | Label |
 |------:|-------|
 | < 30% + triggered tells | Inconclusive (Low-confidence anomalies detected) |
-| < 30% + no triggered tells | Likely Real Host |
+| < 30% + no triggered tells (attempted) | Likely Real Host |
 | 30–59% | Suspected Honeypot |
 | ≥ 60% | Confirmed Honeypot |
+| All skips are non-speaker (`not a` / `not an` … `speaker`) | Service not detected |
+| All skips are transport failures (refused / unreachable) | Inconclusive |
 
 Effective score = `max(global, scoped)` when `scoped_score` is set (single-port `-p`).
 

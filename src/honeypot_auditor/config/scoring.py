@@ -65,7 +65,7 @@ PROTOCOL_STRATEGIES: dict[str, dict[str, str]] = {
         "static_signature": "UAV / IAC spray · AYT stub · unknown-option WILL · lure whoami · fake tty/pipes",
     },
     "ftp": {
-        "arbitrary_auth": "stock decoy login (test)",
+        "arbitrary_auth": "stock decoy · anonymous then random credential walk",
         "state_nonpersist": "PASV mismatch · canned 530 · STOR/SIZE · FEAT/PWD desert · QUIT zombie",
         "static_signature": "stock 220 · SYST L8 · PORT bounce · FEAT capability lie",
     },
@@ -107,7 +107,7 @@ PROTOCOL_STRATEGIES: dict[str, dict[str, str]] = {
         "arbitrary_auth": "two entropy-varied credentials both establish a session",
         "state_nonpersist": "bogus pipe NTSTATUS · ghost share TREE_CONNECT",
         "static_signature": (
-            "SMB1/EOL native_os · static NTLM challenge · stock lure shares · silent accept"
+            "SMB1/EOL native_os · static/empty-TargetInfo NTLM · stock lure shares · silent accept"
         ),
     },
     "sip": {
@@ -432,4 +432,6 @@ THREAT_LEVELS = {
     "inconclusive": "Inconclusive",
     # Fired tells below Suspected must never read as "Likely Real Host".
     "anomalies": "Inconclusive (Low-confidence anomalies detected)",
+    # Every strategy skipped because the port never spoke the protocol (e.g. not RESP).
+    "not_detected": "Service not detected",
 }

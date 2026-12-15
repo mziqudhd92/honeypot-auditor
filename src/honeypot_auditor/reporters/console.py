@@ -16,6 +16,7 @@ _LEVEL_STYLE = {
     "Likely Real Host": "bold green",
     "Inconclusive": "bold cyan",
     "Inconclusive (Low-confidence anomalies detected)": "bold magenta",
+    "Service not detected": "bold cyan",
 }
 
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import ipaddress
 import os
 import re
 from collections.abc import Callable
@@ -49,6 +50,7 @@ class Auditor:
     profile: ProbeProfile = ProbeProfile.AUDIT
     safe_mode: bool = False
     proxy: str = ""
+    proxy_allow_local_dns: bool = False
     confirm_authorized: bool = False
     output: str = ""
     output_nmap_exclude: str = ""
@@ -65,8 +67,27 @@ class Auditor:
             profile=ProbeProfile.SAFE if self.safe_mode else self.profile,
             safe_mode=self.safe_mode,
             proxy_url=self.proxy,
+            proxy_allow_local_dns=bool(self.proxy_allow_local_dns),
             output_format=self.output_format,
         )
+
+    def _refuse_hostname_proxy_dns_leak(self) -> None:
+        """Match CLI: refuse hostname targets with proxy before local DNS resolve."""
+        proxy_raw = (self.proxy or "").strip() or (
+            os.environ.get("HONEYPOT_AUDITOR_PROXY") or ""
+        ).strip()
+        if not proxy_raw or self.proxy_allow_local_dns:
+            return
+        raw_target = (self.target or "").strip()
+        if not raw_target or "/" in raw_target:
+            return
+        try:
+            ipaddress.ip_address(raw_target)
+        except ValueError as exc:
+            raise ValueError(
+                "Refusing hostname target with proxy without proxy_allow_local_dns "
+                "(local DNS leak). Pass a numeric IP or proxy_allow_local_dns=True."
+            ) from exc
 
     def _resolve_shodan_key(self) -> str:
         """Match CLI resolution: explicit key, else SHODAN_API_KEY, else intel_keys/env."""
@@ -100,10 +121,23 @@ class Auditor:
             profile=self.profile.value,
             format=self.output_format,
             proxy=self.proxy,
-            proxy_allow_local_dns=False,
+            proxy_allow_local_dns=bool(self.proxy_allow_local_dns),
         )
 
+    def _normalize_preset_alias(self) -> None:
+        """Map SDK/CLI workflow aliases before port resolution.
+
+        ``deception-audit`` is both + deep (unless safe_mode), not a separate port map.
+        """
+        if self.preset != "deception-audit":
+            return
+        self.preset = DEFAULT_PORT_PRESET
+        if not self.safe_mode:
+            self.deep = True
+
     async def run_async(self) -> AuditReport:
+        self._normalize_preset_alias()
+        self._refuse_hostname_proxy_dns_leak()
         options = self._settings()
         caps = options.capabilities
         _, hosts = expand_scan_targets(self.target)

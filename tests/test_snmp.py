@@ -429,3 +429,42 @@ def test_snmp_ports_include_trap_faces():
     iana = probe_port_map("iana")
     assert 162 in iana["snmp"]
     assert 1162 not in iana["snmp"]
+
+
+def test_snmp_ber_oid_first_subidentifier_can_span_octets():
+    assert snmp._decode_oid(b"\x81\x34\x7f") == (2, 100, 127)
+    assert snmp._decode_oid(b"\x80\x2b") is None
+    assert snmp._decode_oid(b"\x2b\x81") is None
+
+
+def test_snmp_parser_rejects_unconsumed_bytes():
+    response = _sysdescr_response()
+    assert snmp.parse_snmp_message(response + b"\x00") is None
+    assert snmp.parse_snmp_message(snmp._ber_sequence(response[2:] + b"\x05\x00")) is None
+
+
+def test_snmp_tcp_frame_cap_includes_the_ber_header():
+    class HeaderSocket:
+        def settimeout(self, timeout):
+            pass
+
+        def recv(self, size):
+            assert size == 2
+            return b"\x30\x7e"
+
+    assert snmp._recv_ber_message(HeaderSocket(), timeout=1, max_bytes=127) == b"\x30\x7e"
+
+
+def test_snmp_tcp_reply_does_not_export_community():
+    with patch.object(
+        snmp,
+        "_tcp_query",
+        return_value=(
+            _sysdescr_response(community="private-fixture"),
+            snmp.parse_snmp_message(_sysdescr_response(community="private-fixture")),
+            "",
+            1,
+        ),
+    ):
+        result = snmp._probe_snmp_tcp("127.0.0.1", 161)
+    assert all(not i.evidence and "private-fixture" not in i.detail for i in result)
