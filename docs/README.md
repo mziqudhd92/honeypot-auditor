@@ -69,4 +69,3 @@ docs/
 | `honeypot-auditor wizard` | Interactive TUI (same SQLite store as `serve`) |
 | `honeypot-auditor serve [--port N]` | Local web UI on `127.0.0.1` only |
 | `honeypot-auditor check-sig PATH…` | Offline signature-pack validation |
-| `honeypot-auditor sensor-log PATH` | Count protocol activity in local sensor logs. [RTSP and IRC example](DECEPTION-AUDIT.md#rtsp-and-irc-example) |
