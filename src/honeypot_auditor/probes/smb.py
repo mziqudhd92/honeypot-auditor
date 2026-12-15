@@ -258,15 +258,15 @@ def _probe_smb_safe(host: str, port: int) -> list[Indicator]:
 
     if not dialect and not native_os and facts.get("error"):
         if _tcp_accepts(host, port):
-            out = _silent_accept_suite(
+            silent_out = _silent_accept_suite(
                 f"TCP accept; no SMB negotiate in safe-mode ({str(facts.get('error'))[:120]})"
             )
-            for i, ind in enumerate(out):
+            for i, ind in enumerate(silent_out):
                 if ind.id != "smb.silent_accept":
-                    out[i] = skipped_indicator(
+                    silent_out[i] = skipped_indicator(
                         ind.id, ind.title, ind.category, reason, protocol="smb"
                     )
-            return out
+            return silent_out
         return skip_suite(_SMB_SKIP, reason, protocol="smb")
 
     out: list[Indicator] = []
